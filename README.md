@@ -1,6 +1,6 @@
 # skill-office
 
-> 多技能合集（写作 / 研究 / 办公提效）· 共 **73** 个可安装子技能 · 作者 `snowfrost`
+> 多技能合集（写作 / 研究 / 办公提效）· 共 **75** 个可安装子技能 · 作者 `snowfrost`
 
 把写作、研究、公众号排版、图文发布、深度思考与办公自动化相关的技能打包成一个仓库，每个子文件夹都是一个独立的 WorkBuddy 技能。覆盖：ljg 思维工具、khazix 写作、baoyu 出版套件、huashu 内容工作流、gzh 公众号排版，以及存储分析 / 发布 / 治理等工程技能。以下按 9 个职能组逐一写明每个技能的作用。
 
@@ -71,6 +71,7 @@ cp -r skill-office/* ~/.workbuddy/skills/
 | `huashu-proofreading` | 三遍审校降低 AI 检测率，让文章更有人味；用户提到「AI 味太重」「自然一些」「审校」时调用。 |
 | `huashu-research` | 结构化网络调研流程，成果增量存文件不因会话截断丢失；用户说「调研」「帮我查一下」「最新信息」时调用。 |
 | `huashu-script-polish` | 视频脚本口语化审校，去书面腔让脚本适合说出来；用户提到「口语化」「脚本审校」时调用。 |
+| `huashu-skill-updater` | 检查并更新已安装的花叔系 skills（huashu-* / nuwa / darwin / seedance 等），安装目录元数据超过 30 天未检查时主动提示；用于「检查 skill 更新」「skill 是不是最新的」。 |
 | `huashu-slides` | 从内容到成品 PPTX 的端到端演示文稿制作，含 AI 插画生成与 18 种设计风格；用户提到「做 PPT」「slides」「演示文稿」时调用。 |
 | `huashu-speech-coach` | 演讲与分享教练，基于 MIT Patrick Winston 的 How to Speak 方法论，助准备培训/分享/B 站教程；用户提到「演讲」「培训」「开场结尾」时调用。 |
 | `huashu-topic-gen` | 快速生成 3–4 个选题方向，含标题、大纲与优劣分析；用户提到「选题」「文章方向」时调用。 |
@@ -99,7 +100,7 @@ cp -r skill-office/* ~/.workbuddy/skills/
 |------|----------|
 | `leader` | 把一句话想法拆成 AI agent 能独立跑完的目标任务书；先进代码库实测、必要时联网调研，再一次性提问(≤5 个)，产出 ≤4000 字符、直接粘进 `/goal` 就能跑的任务书（含实测数字、白名单地界、防作弊验收、断点续跑）；执行型与探索型自动分流。 |
 
-## 八、LJG 思维工具（ljg-*，21 个）
+## 八、LJG 思维工具（ljg-*，22 个）
 
 | 技能 | 功能描述 |
 |------|----------|
@@ -121,6 +122,7 @@ cp -r skill-office/* ~/.workbuddy/skills/
 | `ljg-relationship` | 关系分析：结构诊断（5 层框架）+ 精神分析深度（移情/无意识模式/阻抗），引导用户看清关系问题的真实结构；用户说「关系分析」时调用。 |
 | `ljg-roundtable` | 圆桌讨论：主持人请 3–5 位真实人物，定义开场、逐轮交锋、每轮收一张 ASCII 结构图，散场存 org 笔记；用户说「圆桌」「roundtable」「辩论」时调用。 |
 | `ljg-structure` | 结构风洞：找出信息中母题级结构，把抽象关系展开回具体现象，再用风洞检验关键因果与边界；用户说「找结构」「背后的结构」时调用。 |
+| `ljg-teach` | 体验优先学习：先给与认知水平相称的局面让学习者选择，用公平的意外显化认知缺口，结构化后才命名，再以迁移局面循环复测；用户说「用情境教我」「别先讲答案」时调用。 |
 | `ljg-think` | 追本之箭——纵向深钻：给观点/现象/问题一路向下钻到不可再分的本质；用户说「想透」「追本」「钻到底」时调用。 |
 | `ljg-word` | 英语单词深拆：把一个英文单词拆成核心语义与顿悟；用户要解释/掌握某个英文单词时调用。 |
 | `ljg-writes` | 写作引擎：把一个观点写成可理解、可迁移、经得住反例的 1000–1500 字中文文章；用于写文章、优化思想内容、展开观点。 |
@@ -140,3 +142,5 @@ cp -r skill-office/* ~/.workbuddy/skills/
 每个技能的原创上游仓库均在其 `SKILL.md` 中注明。本仓库（`skill-office`）是便于一步安装的合集。
 
 _Bundled on 2026-08-23._
+
+_Upstream sync on 2026-09-13: `aihot` (v1.6.0), `baoyu-image-gen` (v2.2.0), `baoyu-url-to-markdown`, `huashu-md-to-pdf`, `ljg-book`, `ljg-card`, `ljg-classic`, `ljg-is`, `ljg-paper`, `ljg-push`, `ljg-writes` updated; added `ljg-teach`, `huashu-skill-updater`._
