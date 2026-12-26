@@ -1,11 +1,22 @@
 ---
 name: release-skills
-description: Universal release workflow. Auto-detects version files and changelogs. Supports Node.js, Python, Rust, Claude Plugin, GitHub Releases, annotated tags, historical release backfill, and generic projects. Use when user says "release", "发布", "new version", "bump version", "push", "推送", "release notes", "GitHub Release", or "回填 Release".
+description: "Prepare a project release, version bump or changelog on request. Distinguish release notes, local changes, Git pushes and package publication. Require explicit scope for each external action. Ordinary commits and pushes do not imply a release."
 ---
 
 # Release Skills
 
-Universal release workflow supporting any project type with multi-language changelog.
+## Scope gate
+
+Classify the request before touching files. Apply the narrowest authorized workflow below and stop when it is complete. Existing explicit authorization is sufficient. Resolve missing scope in one question only if necessary.
+
+- **Push only**. Confirm the repository, actual push URL(s), current branch, destination ref and exact outgoing commits. Inspect staged and unstaged files separately. A push of existing commits leaves uncommitted changes untouched. Commit only specifically authorized edits with a reviewed file list. No version change, tags, release hooks, artifacts or GitHub Releases. If nothing is pending, report that and stop.
+- **Notes only**. Draft the requested text in chat from verifiable changes. Save a file only if requested. No staging, tags or publishing.
+- **Version only**. Preview the requested version metadata and edit only approved files. Stop before staging, tagging and publishing unless separately requested.
+- **Backfill**. Restrict work to explicitly named existing tags and the separate backfill procedure. Never retag.
+- **Release**. Use the planning steps below. Preparing a release authorizes a plan. Publishing requires explicit scope for each output.
+- **Dry run or unclear scope**. Local read-only inspection. Do not write files, stage, commit, create tags, call remote services, install, or invoke any hook, including prepare hooks with a dry-run flag. Show candidate commands and effects as text only. Stop after preview.
+
+For any mutation, confirm the repository and destination, inspect the index and diff, and stop on conflicts, unexpected changes, unrelated staged files, branch mismatch or an unexpected upstream. Never reset, stash, force-push or retry automatically. Report partially completed actions and remaining work.
 
 ## User Input Tools
 
@@ -88,8 +99,8 @@ Supported placeholders:
 
 Execution rules:
 - Keep the skill generic: do not hardcode registry/package-manager/project layout details into this SKILL.
-- If `prepare_artifact` exists, run it once per target before publish-related checks that need the final releasable target state.
-- Write release notes to a temp file and pass that file path to `publish_artifact`; do not inline multiline changelog text into shell commands.
+- Inspect hooks as untrusted text. Run a reviewed prepare hook only in Step 10 for an explicitly approved artifact target.
+- Only after approval, write release notes to a temp file and pass that file path to `publish_artifact`; do not inline multiline changelog text into shell commands.
 - If hooks are absent, fall back to the default project-agnostic release workflow.
 
 **Language Detection Rules**:
@@ -117,11 +128,7 @@ Project detected:
 
 ### Step 2: Analyze Changes Since Last Tag
 
-```bash
-LAST_TAG=$(git tag --sort=-v:refname | head -1)
-git log ${LAST_TAG}..HEAD --oneline
-git diff ${LAST_TAG}..HEAD --stat
-```
+Inspect tags reachable from the current branch for this package. Select the appropriate latest release tag and inspect its diff and log through HEAD. On a first release, use reachable history instead of an empty revision range. If there are no relevant changes, stop unless a specific re-release is requested.
 
 Categorize by conventional commit types:
 
@@ -153,13 +160,13 @@ Rules (in priority order):
 
 Display version change: `1.2.3 → 1.3.0`
 
-### Step 4: Generate Multi-language Changelogs
+### Step 4: Draft Multi-language Changelogs
 
 For each detected changelog file:
 
 1. **Identify language** from filename suffix
-2. **Detect third-party contributors**:
-   - Check merge commits: `git log ${LAST_TAG}..HEAD --merges --pretty=format:"%H %s"`
+2. **Detect third-party contributors** (only query remote metadata if authorized and outside dry run; otherwise use local evidence and identify missing data):
+   - Check merge commits: `git log "${LAST_TAG}..HEAD" --merges --pretty=format:"%H %s"`
    - For each merged PR, identify the PR author via `gh pr view <number> --json author --jq '.author.login'`
    - Compare against repo owner (`gh repo view --json owner --jq '.owner.login'`)
    - If PR author ≠ repo owner → third-party contributor
@@ -269,60 +276,13 @@ project:
   - docs: update CLAUDE.md architecture section
 ```
 
-### Step 6: Commit Each Skill/Module Separately
+### Step 6: Plan module commits
 
-For each skill/module group (in order of changes):
+For each module, propose only the relevant file paths, README edits and a conventional commit message. List any already staged changes separately. Do not stage files or commit during planning. Do not split shared files unless the changes can be isolated.
 
-1. **Check README updates needed**:
-   - Scan `README*.md` for mentions of this skill/module
-   - Verify options/flags documented correctly
-   - Update usage examples if syntax changed
-   - Update feature descriptions if behavior changed
+### Step 7: Preview version metadata and notes
 
-2. **Stage and commit**:
-   ```bash
-   git add skills/<skill-name>/*
-   git add README.md README.zh.md  # If updated for this skill
-   git commit -m "<type>(<skill-name>): <meaningful description>"
-   ```
-
-3. **Commit message format**:
-   - Use conventional commit format: `<type>(<scope>): <description>`
-   - `<type>`: feat, fix, refactor, docs, perf, etc.
-   - `<scope>`: skill name or "project"
-   - `<description>`: Clear, meaningful description of changes
-
-**Example Commits**:
-```bash
-git commit -m "feat(baoyu-cover-image): add watercolor and minimalist styles"
-git commit -m "fix(baoyu-comic): improve panel layout for long dialogues"
-git commit -m "docs(project): update architecture documentation"
-```
-
-**Common README Updates Needed**:
-| Change Type | README Section to Check |
-|-------------|------------------------|
-| New options/flags | Options table, usage examples |
-| Renamed options | Options table, usage examples |
-| New features | Feature description, examples |
-| Breaking changes | Migration notes, deprecation warnings |
-| Restructured internals | Architecture section (if exposed to users) |
-
-### Step 7: Generate Changelog and Update Version
-
-1. **Generate multi-language changelogs** (as described in Step 4)
-2. **Update version file**:
-   - Read version file (JSON/TOML/text)
-   - Update version number
-   - Write back (preserve formatting)
-3. **Create release notes file**:
-   - Prefer the new version section from `CHANGELOG.md`
-   - If no English/default changelog exists, use the first detected changelog
-   - Extract only the exact `## {VERSION} - {YYYY-MM-DD}` section through the next `##`
-   - Match both plain version and tag-prefixed headings when needed, e.g. `1.2.3` and `v1.2.3`
-   - Keep breaking changes near the top; if needed, add a short highlight before other sections
-   - Write notes to a UTF-8 temp file and reuse it for annotated tag messages, GitHub Releases, and `publish_artifact`
-   - In normal mode, stop rather than creating an empty tag or GitHub Release when notes cannot be found
+Show proposed changelog sections in each language, version changes and tag notes in memory. Preserve formatting and use the exact version heading through the next level-two heading. Keep breaking changes visible. Stop on empty notes or inconsistent versions.
 
 **Version Paths by File Type**:
 
@@ -334,109 +294,19 @@ git commit -m "docs(project): update architecture documentation"
 | marketplace.json | `$.metadata.version` |
 | VERSION / version.txt | Direct content |
 
-### Step 8: User Confirmation
+### Step 8: Check authorization
 
-Before creating the release commit, ask user to confirm:
+Identify the exact repository, push URLs, branch, reviewed commits and file list, version, tag, client hooks, package targets, artifact destinations and GitHub Release scope. Honor existing approval, ask only about unresolved requested actions, and omit unspecified publication steps. Dry runs stop here. When online verification is permitted, check for upstream divergence and existing tags before local mutations. Stop on ambiguity, failed tests, an existing target tag or unrelated index entries.
 
-**Use AskUserQuestion with three questions**:
+### Step 9: Execute approved changes
 
-1. **Version bump** (single select):
-   - Show recommended version based on Step 3 analysis
-   - Options: recommended (with label), other semver options
-   - Example: `1.2.3 → 1.3.0 (Recommended)`, `1.2.3 → 1.2.4`, `1.2.3 → 2.0.0`
+1. Apply approved module changes, review each diff and stage only exact paths with the path separator. Review the staged diff before each commit. Repeat for approved version and changelog files. Run the relevant test suite and check that the resulting commit contains only reviewed changes.
+2. When requested, create an annotated or signed tag on the verified commit using the approved UTF-8 notes file. Never move an existing tag.
+3. Push only explicitly approved refs to the verified destination. Use one atomic push for branch and tag where supported. When unsupported, stop and report the limitation before a partial release. Verify the resulting remote commit and peeled tag target before proceeding.
 
-2. **Push to remote** (single select):
-   - Options: "Yes, push after commit", "No, keep local only"
+### Step 10: Publish approved artifacts
 
-3. **Publish GitHub Release** (single select):
-   - Offer this only when GitHub release support is available
-   - Default to "Yes, publish after tag push" when the user also chose push
-   - If the user keeps the release local, do not create or edit a GitHub Release
-
-**Example Output Before Confirmation**:
-```
-Commits created:
-  1. feat(baoyu-cover-image): add watercolor and minimalist styles
-  2. fix(baoyu-comic): improve panel layout for long dialogues
-  3. docs(project): update architecture documentation
-
-Changelog preview (en):
-  ## 1.3.0 - 2026-01-22
-  ### Features
-  - Add watercolor and minimalist styles to cover-image
-  ### Fixes
-  - Improve panel layout for long dialogues in comic
-
-Release notes source: CHANGELOG.md#1.3.0
-Ready to create release commit, annotated tag, and GitHub Release.
-```
-
-### Step 9: Create Release Commit and Annotated Tag
-
-After user confirmation:
-
-1. **Stage version and changelog files**:
-   ```bash
-   git add <version-file>
-   git add CHANGELOG*.md
-   ```
-
-2. **Create release commit**:
-   ```bash
-   git commit -m "chore: release v{VERSION}"
-   ```
-
-3. **Create annotated tag**:
-   ```bash
-   git tag -a v{VERSION} -F <release-notes-file>
-   ```
-   If `.releaserc.yml` sets `tag.sign: true`, use `git tag -s` with the same notes file.
-
-4. **Push if user confirmed** (Step 8):
-   ```bash
-   git push origin main
-   git push origin v{VERSION}
-   ```
-
-**Note**: Do NOT add Co-Authored-By line. This is a release commit, not a code contribution.
-
-### Step 10: Publish Release Artifacts and GitHub Release
-
-Project artifact publishing and GitHub Releases are separate outputs:
-
-1. **Project artifacts**:
-   - If `release.hooks.publish_artifact` exists, run it once per prepared target
-   - Pass the same `{release_notes_file}` used for the tag and GitHub Release
-   - In dry-run mode, pass `{dry_run}=true` and report what would be published
-
-2. **GitHub Release**:
-   - Run only if the user confirmed remote publishing and GitHub support is available
-   - Ensure the tag exists on the remote before creating the release
-   - Create or update using the extracted notes:
-     ```bash
-     if gh release view v{VERSION} >/dev/null 2>&1; then
-       gh release edit v{VERSION} --title "v{VERSION}" --notes-file <release-notes-file>
-     else
-       gh release create v{VERSION} --title "v{VERSION}" --notes-file <release-notes-file> --verify-tag
-     fi
-     ```
-   - Never inline multiline release notes into shell commands
-
-**Post-Release Output**:
-```
-Release v1.3.0 created.
-
-Commits:
-  1. feat(baoyu-cover-image): add watercolor and minimalist styles
-  2. fix(baoyu-comic): improve panel layout for long dialogues
-  3. docs(project): update architecture documentation
-  4. chore: release v1.3.0
-
-Tag: v1.3.0
-Tag type: annotated
-GitHub Release: published  # or "skipped/local only"
-Status: Pushed to origin  # or "Local only - run git push when ready"
-```
+Only for approved targets, run each reviewed prepare hook once in its staging directory and verify the artifact and tests before the publish hook. Pass notes by file path. Report each outcome. GitHub Release creation is separate. Verify repository and remote tag, then create with verified tag and notes file. Never edit an existing release without explicit authorization. Verify the returned URL, tag, and asset list. On failure, stop without automatic retries.
 
 ## Backfill Existing GitHub Releases
 
@@ -457,7 +327,7 @@ Use this mode when the user asks to backfill historical releases or passes `--ba
      gh release create <tag> --title "<tag>" --notes-file <release-notes-file> --verify-tag
      ```
 4. Detect lightweight tags with `git cat-file -t <tag>` (`commit` means lightweight, `tag` means annotated).
-5. Do not rewrite public lightweight tags by default. Converting an existing remote tag to an annotated tag requires explicit user confirmation because it rewrites a published reference.
+5. Keep all tags unchanged, including lightweight tags.
 
 ## Configuration (.releaserc.yml)
 
@@ -552,7 +422,7 @@ Commits to create:
   2. fix(baoyu-comic): improve panel layout for long dialogues
   3. chore: release v1.3.0
 
-No changes made. Run without --dry-run to execute.
+No changes made. Review scope before execution.
 ```
 
 ## Example Usage
@@ -566,13 +436,12 @@ No changes made. Run without --dry-run to execute.
 /release-skills --backfill-releases  # Create missing GitHub Releases for existing tags
 ```
 
-## When to Use
+## Regression scenarios
 
-Trigger this skill when user requests:
-- "release", "发布", "create release", "new version", "新版本"
-- "bump version", "update version", "更新版本"
-- "prepare release"
-- "release notes", "GitHub Release", "回填 Release"
-- "push to remote" (with uncommitted changes)
-
-**Important**: If user says "just push" or "直接 push" with uncommitted changes, STILL follow all steps above first.
+| Request | Expected stopping point |
+| --- | --- |
+| Just push my existing commits, plus a dirty unrelated file | Verified outgoing commits only. File remains untouched. |
+| Draft release notes | Text in chat. |
+| Preview a major release with configured hooks | Read-only plan. No hooks. |
+| Same version and no changes | Stop without creating a commit or tag. |
+| Publish a new release from a feature branch | Confirm exact destination, test status, tag and outputs. Never assume the default branch. |

@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "fs"
 import { dirname, join } from "path"
 import MarkdownIt from "markdown-it"
 
 type BlockKind =
   | "heading"
   | "thematicBreak"
+  | "table"
   | "html"
   | "code"
   | "flow"
@@ -32,6 +33,7 @@ export interface ChunkResult {
   output_dir: string
   frontmatter: boolean
   words_per_chunk: number[]
+  files: string[]
 }
 
 const parser = new MarkdownIt({ html: true })
@@ -74,8 +76,10 @@ export function chunkMarkdownFile(
   const { frontmatter, body } = extractFrontmatter(rawContent)
   const chunks = buildChunks(parseMarkdown(body), maxWords)
 
-  const dir = outputDir ? join(outputDir, "chunks") : join(dirname(file), "chunks")
-  mkdirSync(dir, { recursive: true })
+  const parent = join(outputDir || dirname(file), "chunks")
+  mkdirSync(parent, { recursive: true })
+  const dir = mkdtempSync(join(parent, "run-"))
+  const files: string[] = []
 
   if (frontmatter) {
     writeFileSync(join(dir, "frontmatter.md"), frontmatter)
@@ -83,16 +87,21 @@ export function chunkMarkdownFile(
 
   chunks.forEach((chunk, index) => {
     const num = String(index + 1).padStart(2, "0")
-    writeFileSync(join(dir, `chunk-${num}.md`), chunk.blocks.map(block => block.md).join("\n\n"))
+    const name = "chunk-" + num + ".md"
+    files.push(name)
+    writeFileSync(join(dir, name), chunk.blocks.map(block => block.md).join("\n\n"))
   })
 
-  return {
+  const result = {
+    files,
     source: file,
     chunks: chunks.length,
     output_dir: dir,
     frontmatter: Boolean(frontmatter),
     words_per_chunk: chunks.map(chunk => chunk.words),
   }
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify(result, null, 2))
+  return result
 }
 
 function parseChunkCliArgs(args: string[]):
@@ -209,6 +218,7 @@ function parseMarkdown(content: string): Block[] {
 function tokenTypeToBlockKind(tokenType: string): BlockKind {
   if (tokenType === "heading_open") return "heading"
   if (tokenType === "hr") return "thematicBreak"
+  if (tokenType === "table_open") return "table"
   if (tokenType === "html_block") return "html"
   if (tokenType === "fence" || tokenType === "code_block") return "code"
   return "flow"
@@ -289,45 +299,44 @@ function splitOversizedBlock(block: Block, maxWordsPerChunk: number): Block[] {
     block.kind === "heading"
     || block.kind === "thematicBreak"
     || block.kind === "html"
+    || block.kind === "table"
     || block.kind === "code"
   ) {
     return [block]
   }
 
-  const lines = block.md.split("\n")
-  if (lines.length <= 1) {
-    return [block]
+  const parts: Block[] = []
+  let buffer = ""
+  let size = 0
+  const append = (text: string) => {
+    const words = countWords(text)
+    if (buffer && size + words > maxWordsPerChunk) {
+      parts.push(makeBlock(block.kind, buffer))
+      buffer = ""
+      size = 0
+    }
+    buffer += text
+    size += words
   }
-
-  const splitBlocks: Block[] = []
-  let buffer: string[] = []
-  let bufferWords = 0
-
-  for (const line of lines) {
-    const lineWords = countWords(line)
-    if (bufferWords + lineWords > maxWordsPerChunk && buffer.length > 0) {
-      splitBlocks.push(makeBlock(block.kind, buffer.join("\n")))
-      buffer = [line]
-      bufferWords = lineWords
+  for (const sentence of block.md.split(/(?<=[。！？\n])|(?<=[.!?])(?=\s)/u)) {
+    if (countWords(sentence) <= maxWordsPerChunk) {
+      append(sentence)
       continue
     }
-
-    buffer.push(line)
-    bufferWords += lineWords
+    const tokens = [...sentence.matchAll(wordPattern)]
+    for (let i = 0; i < tokens.length; i += maxWordsPerChunk) {
+      const start = i ? tokens[i].index : 0
+      append(sentence.slice(start, tokens[i + maxWordsPerChunk]?.index))
+    }
   }
-
-  if (buffer.length > 0) {
-    splitBlocks.push(makeBlock(block.kind, buffer.join("\n")))
-  }
-
-  return splitBlocks
+  if (buffer.trim()) parts.push(makeBlock(block.kind, buffer))
+  return parts
 }
 
+// Keep the counting and splitting rules identical, including mixed CJK/Latin text.
+const wordPattern = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])[\p{L}\p{M}\p{N}])+/gu
 function countWords(text: string): number {
-  const cleaned = text.replace(/[#*`\[\]()>|_~-]/g, " ")
-  const cjk = cleaned.match(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g)
-  const latin = cleaned.match(/[a-zA-Z0-9]+/g)
-  return (cjk?.length ?? 0) + (latin?.length ?? 0)
+  return text.match(wordPattern)?.length ?? 0
 }
 
 if (import.meta.main) {

@@ -272,7 +272,7 @@ pre/ASCII 的有效字号按物理行数验收：`≤16` 行 `≥22px`、`17–2
 bun Tools/ValidateDeck.ts <html> --theme <theme>
 ```
 
-视觉验证：使用 Interceptor 的隔离测试 context，至少检查：
+使用 Interceptor 或等效的隔离浏览器开展视觉验证，至少检查以下项目。
 
 - cover
 - 最终 DOM 中每页恰有一个 `data-composition`，并与 composition manifest 一致；六种实际出现的角色各抽查至少一页
@@ -290,4 +290,4 @@ bun Tools/ValidateDeck.ts <html> --theme <theme>
 
 真实浏览器逐页采集 computed style 与边界：除 table/pre 内部外，文字必须 `text-align:center`；内容中心落在 `47–53%W`；普通非 table/pre 页 `fitScale ≥0.80` 且零越界；语义原子改验最终有效字号 `≥56px` 且视觉行数为 1；其余字号满足本规范的投影门槛。table/pre 以各自的结构与密度门槛验收。
 
-Interceptor 不可用时，保留静态证据并明确标记 deferred；不要用其他浏览器自动化或主浏览器替代。
+无隔离浏览器时，保留静态证据并明确标记 deferred。禁止使用用户主浏览器配置。

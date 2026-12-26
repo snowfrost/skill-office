@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
-import { existsSync, statSync, readdirSync, unlinkSync, renameSync } from "fs";
-import { basename, dirname, extname, join, resolve } from "path";
+import { constants, copyFileSync, existsSync, mkdirSync, statSync, readdirSync, unlinkSync, renameSync } from "fs";
+import { randomUUID } from "node:crypto";
+import { basename, dirname, extname, join, relative, resolve } from "path";
 import { spawn } from "child_process";
 
 type Compressor = "sips" | "cwebp" | "imagemagick" | "sharp";
@@ -140,18 +141,32 @@ async function processFile(
   const absInput = resolve(input);
   const inputSize = statSync(absInput).size;
   const output = getOutputPath(absInput, opts.format, opts.keep, opts.output);
-  const tempOutput = output + ".tmp";
+  const tempOutput = join(dirname(output), "." + randomUUID() + extname(output));
 
-  await compress(compressor, absInput, tempOutput, opts.format, opts.quality);
+  const backup = !opts.keep && absInput !== output
+    ? absInput.slice(0, -extname(absInput).length) + "_original" + extname(absInput)
+    : null;
+  if (backup && existsSync(backup)) throw new Error("Backup already exists: " + backup);
+  if ((opts.keep || absInput !== output) && existsSync(output)) throw new Error("Output already exists: " + output);
 
-  const outputSize = statSync(tempOutput).size;
-
-  if (!opts.keep && absInput !== output) {
-    const ext = extname(absInput);
-    const base = absInput.slice(0, -ext.length);
-    renameSync(absInput, `${base}_original${ext}`);
+  mkdirSync(dirname(output), { recursive: true });
+  let outputSize: number;
+  try {
+    await compress(compressor, absInput, tempOutput, opts.format, opts.quality);
+    outputSize = statSync(tempOutput).size;
+    if (!outputSize) throw new Error("Empty compressed image");
+    if (absInput === output) {
+      renameSync(tempOutput, output);
+    } else {
+      copyFileSync(tempOutput, output, constants.COPYFILE_EXCL);
+      if (backup) {
+        copyFileSync(absInput, backup, constants.COPYFILE_EXCL);
+        unlinkSync(absInput);
+      }
+    }
+  } finally {
+    if (existsSync(tempOutput)) unlinkSync(tempOutput);
   }
-  renameSync(tempOutput, output);
 
   return {
     input: absInput,
@@ -163,13 +178,13 @@ async function processFile(
   };
 }
 
-function collectFiles(dir: string, recursive: boolean): string[] {
+function collectFiles(dir: string, recursive: boolean, excluded?: string): string[] {
   const files: string[] = [];
   const entries = readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory() && recursive) {
-      files.push(...collectFiles(full, recursive));
+      if (!excluded || relative(excluded, full)) files.push(...collectFiles(full, recursive, excluded));
     } else if (entry.isFile() && SUPPORTED_EXTS.includes(extname(entry.name).toLowerCase())) {
       files.push(full);
     }
@@ -181,7 +196,7 @@ function printHelp() {
   console.log(`Usage: bun main.ts <input> [options]
 
 Options:
-  -o, --output <path>   Output path
+  -o, --output <path>   Output file or directory (preserves originals, refuses collisions)
   -f, --format <fmt>    Output format: webp, png, jpeg (default: webp)
   -q, --quality <n>     Quality 0-100 (default: 80)
   -k, --keep            Keep original file
@@ -207,6 +222,11 @@ function parseArgs(args: string[]): Options | null {
       process.exit(0);
     } else if (arg === "-o" || arg === "--output") {
       opts.output = args[++i];
+      if (!opts.output || opts.output.startsWith("-")) {
+        console.error("Missing output path");
+        return null;
+      }
+      opts.keep = true;
     } else if (arg === "-f" || arg === "--format") {
       const fmt = args[++i]?.toLowerCase();
       if (fmt === "webp" || fmt === "png" || fmt === "jpeg" || fmt === "jpg") {
@@ -257,34 +277,48 @@ async function main() {
   const isDir = statSync(input).isDirectory();
 
   if (isDir) {
-    const files = collectFiles(input, opts.recursive);
-    if (files.length === 0) {
-      console.error("No supported images found");
-      process.exit(1);
-    }
-
+    const dest = opts.output ? resolve(opts.output) : undefined;
+    const files = collectFiles(input, opts.recursive, dest);
+    const errors: { input: string; message: string }[] = [];
     const results: Result[] = [];
-    for (const file of files) {
+    const outputs = new Map<string, number>();
+    const key = (file: string) => process.platform === "linux" ? file : file.toLowerCase();
+    const plan = files.map(file => {
+      const source = dest ? join(dest, relative(input, file)) : file;
+      const output = getOutputPath(source, opts.format, dest ? false : opts.keep);
+      outputs.set(key(output), (outputs.get(key(output)) ?? 0) + 1);
+      return { file, output };
+    });
+    if (!plan.length) {
+      errors.push({ input, message: "No supported images found" });
+      if (!opts.json) console.error(errors[0].message);
+    }
+    for (const { file, output } of plan) {
       try {
-        const r = await processFile(compressor, file, { ...opts, output: undefined });
+        if (outputs.get(key(output))! > 1) throw new Error("Multiple inputs target " + output);
+        const r = await processFile(compressor, file, { ...opts, output });
         results.push(r);
         if (!opts.json) {
           const reduction = Math.round((1 - r.ratio) * 100);
           console.log(`${r.input} → ${r.output} (${formatSize(r.inputSize)} → ${formatSize(r.outputSize)}, ${reduction}% reduction)`);
         }
       } catch (e) {
+        errors.push({ input: file, message: (e as Error).message });
         if (!opts.json) console.error(`Error processing ${file}: ${(e as Error).message}`);
       }
     }
 
+    if (errors.length) process.exitCode = 1;
     if (opts.json) {
       const totalInput = results.reduce((s, r) => s + r.inputSize, 0);
       const totalOutput = results.reduce((s, r) => s + r.outputSize, 0);
       console.log(
         JSON.stringify({
           files: results,
+          errors,
           summary: {
             totalFiles: results.length,
+            failedFiles: errors.length,
             totalInputSize: totalInput,
             totalOutputSize: totalOutput,
             ratio: totalInput > 0 ? totalOutput / totalInput : 0,
@@ -295,7 +329,7 @@ async function main() {
     } else {
       const totalInput = results.reduce((s, r) => s + r.inputSize, 0);
       const totalOutput = results.reduce((s, r) => s + r.outputSize, 0);
-      const reduction = Math.round((1 - totalOutput / totalInput) * 100);
+      const reduction = totalInput ? Math.round((1 - totalOutput / totalInput) * 100) : 0;
       console.log(`\nProcessed ${results.length} files: ${formatSize(totalInput)} → ${formatSize(totalOutput)} (${reduction}% reduction)`);
     }
   } else {

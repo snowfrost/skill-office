@@ -118,11 +118,7 @@ bun Tools/ValidateDeck.ts ~/Downloads/{title}.html --theme <theme>
 
 ## 9. Visual Verification
 
-用 Interceptor 隔离测试 profile 打开本地 HTML，执行 DOM、console、network、screenshot 四探针，并检查 `RenderingSpec.md` 列出的代表页。
-
-- Interceptor gate 失败：停止浏览器流程，保留静态验证结果，报告「未浏览器复验」。
-- 不触碰 Default profile。
-- 不以 headless browser、系统截图或主浏览器替代。
+用 Interceptor 或等效隔离浏览器的独立测试配置打开本地 HTML。记录视口、DOM、控制台、网络与截图。逐页确认字号、换行、图表边界、无横向溢出、图片就绪、前后切页正常。不可用时记录静态结果并注明未浏览器复验。禁止使用主配置或用户登录态。
 - 检查全部六种 `data-composition` 是否与 composition manifest 一致；每种实际出现的角色至少抽查一页。
 - 以 25% 缩略图或等效 contact sheet 检查整套层级：每页应只有一个立即可辨认的焦点，footer、装饰与次级内容不得形成第二焦点。
 - 普通文字页主块宽度不超过 `82%W`、左右净空近似对称；cover 不超过 `84%W`。若要靠扩大内容区或降低字号才通过，返回分页。

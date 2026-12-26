@@ -1,7 +1,6 @@
 ---
 name: baoyu-slide-deck
 description: Generates professional slide deck images from content. Creates outlines with style instructions, then generates individual slide images. Use when user asks to "create slides", "make a presentation", "generate deck", "slide deck", or "PPT".
-version: 1.117.4
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-slide-deck
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.117.4
 ---
 
 # Slide Deck Generator
@@ -217,7 +217,7 @@ slide-deck/{topic-slug}/
 
 **Slug**: 2-4 words, kebab-case, extracted from topic. "Introduction to Machine Learning" → `intro-machine-learning`.
 
-**Backup rule** (applies across steps): if a file about to be written already exists, rename it to `<name>-backup-YYYYMMDD-HHMMSS.<ext>` before writing the new one. This protects user edits and enables rollback.
+**Backup rule**: Move previous versions to a unique `backups/YYYYMMDD-HHMMSS-N/` directory, preserving relative paths. Keep one exact `**Filename**:` entry per active image in `outline.md`, in display order. Renumber consecutively before merging. Missing, duplicate or unordered entries stop export. Without a manifest, legacy folders use numbered images and skip timestamped backups.
 
 ## Workflow
 

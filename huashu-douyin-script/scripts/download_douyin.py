@@ -24,35 +24,11 @@ import sys
 from pathlib import Path
 
 
-def clear_proxy_for_douyin():
-    """清除代理环境变量，避免国内站点走代理导致失败。"""
-    proxy_vars = ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY',
-                  'all_proxy', 'ALL_PROXY']
-    cleared = []
-    for var in proxy_vars:
-        if var in os.environ:
-            del os.environ[var]
-            cleared.append(var)
-    if cleared:
-        print(f"  已清除代理环境变量: {', '.join(cleared)}", file=sys.stderr)
-
 
 def extract_douyin_urls(texts: list[str]) -> list[str]:
     """从文本列表中提取抖音URL。支持短链、页面链接、分享文本中的URL。"""
-    url_pattern = re.compile(
-        r'https?://(?:v\.douyin\.com|www\.douyin\.com|www\.iesdouyin\.com)[^\s\'"<>]*'
-    )
-    urls = []
-    for text in texts:
-        text = text.strip()
-        # 如果本身就是URL
-        if re.match(r'^https?://', text) and 'douyin.com' in text:
-            urls.append(text.split('?')[0] if 'www.douyin.com/video/' in text else text)
-        else:
-            # 从分享文本中提取URL
-            found = url_pattern.findall(text)
-            urls.extend(found)
-    return urls
+    pattern = re.compile(r"https?://(?:v|www)\.(?:douyin|iesdouyin)\.com/[a-zA-Z0-9_./-]+")
+    return list(dict.fromkeys(url.rstrip(".") for text in texts for url in pattern.findall(text)))
 
 
 def extract_video_id(url: str) -> str:
@@ -72,13 +48,13 @@ def download_video(url: str, output_dir: Path, index: int, cookies_browser: str)
 
     cmd = [
         "yt-dlp",
-        "--cookies-from-browser", cookies_browser,
+        "--ignore-config",
         "--output", output_template,
         "--no-warnings",
-        "--proxy", "",  # 强制不使用代理（国内站点）
-        "--no-check-certificates",
         url
     ]
+    if cookies_browser:
+        cmd[1:1] = ["--cookies-from-browser", cookies_browser]
 
     print(f"  [{index}] 下载中: {url}", file=sys.stderr)
 
@@ -133,8 +109,8 @@ def main():
         help="输出目录（默认：当前目录/_temp/douyin-downloads/）"
     )
     parser.add_argument(
-        "--cookies-browser", "-c", default="chrome",
-        help="从哪个浏览器提取cookies（默认：chrome）"
+        "--cookies-browser", "-c", default=None,
+        help="仅在用户明确同意后指定浏览器，默认不提取 cookies"
     )
 
     args = parser.parse_args()
@@ -153,15 +129,14 @@ def main():
         print(f"警告：输入了{len(urls)}个URL，仅处理前5个", file=sys.stderr)
         urls = urls[:5]
 
-    # 清除代理（国内站点不走代理）
-    clear_proxy_for_douyin()
+
 
     # 创建输出目录
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"准备下载 {len(urls)} 个视频到 {output_dir}", file=sys.stderr)
-    print(f"使用 {args.cookies_browser} 浏览器Cookie", file=sys.stderr)
+    print("使用授权 Cookie" if args.cookies_browser else "不读取浏览器 Cookie", file=sys.stderr)
     print("", file=sys.stderr)
 
     # 逐个下载

@@ -1,129 +1,16 @@
 ---
 name: huashu-agent-swarm
-description: 多Agent蜂群并行协作，纯git自组织，适合大型项目开发。当用户提到"蜂群模式"、"多agent"、"并行开发"、"agent swarm"时使用。
+description: "用户指定蜂群模式或多代理并行开发时，基于本地 Git 工作树、tmux 和任务清单分工。确认数据范围、费用和轮次后启动。"
 ---
 
-# Infinite Agent Loop - 无限Agent蜂群模式
+# 本地多 Agent 蜂群
 
-> 受Nicholas Carlini用16个Claude实例自主构建C编译器的启发。
-> 没有master agent，纯git自组织，每个agent独立认领任务、写代码、推送。
+适合能按文件或模块拆分的并行开发。使用 Git 主工作区、Python 3.9+、Bash、tmux 和已配置的 Claude CLI。先说明代理数、模型、轮次、允许发送给模型的项目内容和费用，获得授权后才启动。以下命令从技能根目录运行。
 
-## 触发条件
+1. 运行 `bash scripts/setup_project.sh "$project"`。只补缺失模板，不操作索引。用户确认项目目标和验收命令，在 TASKS.md 逐个写明 Agent-1、Agent-2 等各自负责的文件，审阅 AGENT_PROMPT.md 并提交这两个文件。旧模板如有自动推送或越权指令先移除。
+2. 在干净项目中执行 `bash scripts/start_swarm.sh 2 "$project"`。默认 1 个代理，每个只跑 1 轮。可设置 MODEL 和 MAX_SESSIONS（1–99）。为本次运行分配独立会话和新分支，基于当前提交，无需远端。记录写在项目的 .git/huashu-swarm.json，日志在 .git/会话名/。运行失败时保留记录。
+3. 用 `bash scripts/status.sh "$project"` 核对各工作树，或用 `python3 scripts/dashboard.py "$project" 8420` 在 127.0.0.1 查看只读面板，输入终端提示的一次性启动口令。任务总数来自主工作区，代理进度以日志为准。用 `bash scripts/send_input.sh "$project" "补充要求"` 更新本次运行的指令，下一轮读取，已经结束的代理不会自动重启。
+4. 仅在用户要求停机时运行 `bash scripts/stop_swarm.sh "$project"`。只停止已登记的 tmux 会话，保留全部分支、工作树和日志。有冲突、改动、未合并提交或记录异常时返回非零。审阅差异、逐个测试后再按用户指示集成。
+5. 再次启动前核验旧会话确已停止，并另存登记文件。中断时可用 `git worktree list` 核对已建立的分支。只在明确要求清理时，对照记录逐个复核归属、是否已合并、是否存在未跟踪或忽略文件。禁止按通配符、目录前缀或强制模式清理。
 
-当用户提到「蜂群模式」「多agent并行」「infinite loop」「agent swarm」「启动蜂群」时使用此技能。
-
-## 前置要求
-
-- tmux（`brew install tmux`）
-- claude CLI（已安装）
-- git 仓库（已有或新建）
-
-## 使用流程
-
-### Step 1: 描述项目
-
-用户告诉我：
-- 项目目录路径（必须是git仓库）
-- 项目目标和总体描述
-- 初始任务列表（或让agent自行拆解）
-- agent数量（默认8个）
-- 代码规范和测试命令
-
-### Step 2: 初始化项目
-
-```bash
-bash SKILL_DIR/scripts/setup_project.sh <项目目录>
-```
-
-这会在项目中创建：
-- `AGENT_PROMPT.md` - 从模板生成，需要我根据用户需求定制
-- `TASKS.md` - 初始任务清单
-- `current_tasks/` - 任务认领目录
-- `agent_logs/` - 日志目录
-
-然后我根据 `references/agent-prompt-template.md` 定制 `AGENT_PROMPT.md`，填入项目具体信息。
-
-### Step 3: 启动蜂群
-
-```bash
-bash SKILL_DIR/scripts/start_swarm.sh <agent数量> <项目目录>
-```
-
-这会：
-1. 为每个agent创建 git worktree（共享.git对象库，不浪费磁盘）
-2. 创建 tmux session，每个pane一个agent
-3. 每个agent进入无限循环：pull → 认领任务 → 执行 → push → 下一个
-
-### Step 4: 打开观测台
-
-```bash
-python3 SKILL_DIR/scripts/dashboard.py <项目目录> 8420
-```
-
-浏览器打开 http://localhost:8420，可以：
-- 实时查看所有agent状态、git log、任务进度
-- 查看每个agent的最新日志
-- 输入框直接发送指令给agent（写入HUMAN_INPUT.md）
-- 一键停止所有agent
-
-也可以用命令行监控：
-```bash
-# 终端状态
-bash SKILL_DIR/scripts/status.sh <项目目录>
-
-# 发送指令
-bash SKILL_DIR/scripts/send_input.sh <项目目录> "你的指令"
-
-# 直接进入tmux观察
-tmux attach -t swarm-<项目名>
-```
-
-### Step 5: 停止
-
-```bash
-bash SKILL_DIR/scripts/stop_swarm.sh <项目目录>
-```
-
-自动停止所有agent + 合并分支 + 清理worktrees。
-
-## 核心机制
-
-### Git自组织协调
-- 每个agent通过 `current_tasks/*.lock` 文件认领任务
-- 通过 `TASKS.md` 了解全局进度
-- 通过 `git log` 了解其他agent的工作
-- 冲突由agent自行解决
-
-### Git Worktree隔离
-- 不用多份clone，用 `git worktree` 实现隔离
-- 所有worktree共享同一个 `.git` 对象库
-- 每个agent在自己的worktree独立工作
-
-### 无限循环
-- 每个agent完成一个session后自动开始下一个
-- 通过 `git pull` 获取其他agent的最新成果
-- 通过 sleep 间隔避免API限流
-
-## 关键配置
-
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| agent数量 | 8 | 可在启动时指定 |
-| sleep间隔 | 5秒 | agent_loop.sh中可调 |
-| 模型 | claude-opus-4-6 | agent_loop.sh中可调 |
-
-## 风险和应对
-
-| 风险 | 应对 |
-|------|------|
-| API限流 | sleep间隔 + 可调agent数量 |
-| 合并冲突 | AGENT_PROMPT指导小粒度commit |
-| 死循环无用功 | 日志监控 + 停止条件 |
-| 磁盘空间 | stop_swarm.sh自动清理 |
-| 成本失控 | 可在AGENT_PROMPT中限制session数 |
-
----
-
-> **花叔出品** | AI Native Coder · 独立开发者
-> 公众号「花叔」| 30万+粉丝 | AI工具与效率提升
-> 代表作：小猫补光灯（AppStore付费榜Top1）·《一本书玩转DeepSeek》
+设计背景见 [协作经验](references/carlini-lessons.md)，具体执行权限以本页和用户授权为准。

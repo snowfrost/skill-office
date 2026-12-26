@@ -1,11 +1,15 @@
 ---
 name: ljg-plain
 description: "Cognitive atom: Plain (白). Rewrites any content so a smart 12-year-old groks it. Structure-free — form follows content. Use when user says '白话说', '说人话', '解释一下', 'plain', 'grok'."
-user_invocable: true
-version: "5.0.0"
+metadata:
+  user_invocable: true
+  version: 5.0.0
 ---
 
 # ljg-plain: 白
+
+短解释直接在会话回答，不输出文件头或修改清单。长文按用户需要展开，以下文件格式仅适用于明确的存档任务。
+
 
 让人 grok。
 
@@ -27,7 +31,7 @@ version: "5.0.0"
 - 时间戳：`date +%Y%m%dT%H%M%S`
 - 可读时间：`date "+%Y-%m-%d %a %H:%M"`
 - 文件名：`{时间戳}--plain-{简短标题}__plain.org`
-- 输出目录：`~/Documents/notes/`
+- 输出目录以本次授权位置为准。
 
 ### Org 文件头
 
@@ -51,7 +55,7 @@ version: "5.0.0"
 6. *开头给理由* — 第一句话让人想读下一句。不铺垫、不背景、不「自古以来」
 7. *不填充* — 删开场白、拐杖词、夸大象征。每句都在干活
 8. *信任读者* — 跳过软化、辩解、手把手引导。说一遍够了
-9. *诚实* — 想不清楚就说想不清楚。"大概 70%" 比"可能"诚实
+9. *诚实*。没有统计依据保留定性不确定性，禁止编造概率或百分比。
 
 ## 工具箱（选用，不必全用）
 
@@ -91,11 +95,11 @@ URL → WebFetch | 文本 → 直接用 | 文件路径 → Read | 概念 → 直
 - 查跳跃——每步逻辑可追？前句说 A，后句跳到 B→补桥
 - 查译感——动宾搭配中文天然吗？不自然→换动词或换句式
 
-扫完列修改清单（哪句触发什么，改前→改后）。清单不写入文件。
+只有用户要求修订说明时才列出修改清单。
 
-### 4. 生成 Org 文件
+### 4. 按需存档
 
-按 Denote 规范获取时间戳，写出文件头 + 正文，存入 `~/Documents/notes/`。
+只有用户要求存档才写入指定目录，未指定时确认可用的项目位置。
 
 ## 验收
 

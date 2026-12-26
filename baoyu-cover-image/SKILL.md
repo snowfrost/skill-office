@@ -1,10 +1,10 @@
 ---
 name: baoyu-cover-image
 description: Generates article cover images with 5 dimensions (type, palette, rendering, text, mood) combining 11 color palettes and 7 rendering styles. Supports cinematic (2.35:1), widescreen (16:9), and square (1:1) aspects. Use when user asks to "generate cover image", "create article cover", or "make cover".
-version: 1.117.5
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-cover-image
+  version: 1.117.5
 ---
 
 # Cover Image Generator
@@ -33,7 +33,7 @@ When this skill needs to render an image, resolve the backend in this order:
    - **Cursor (`GenerateImage`)** — if the runtime exposes a native `GenerateImage` tool, you are running inside Cursor and it outranks any non-native skill the same way Codex `imagegen` does. Two hard caveats: (a) it has no aspect-ratio parameter — state the target aspect ratio / dimensions explicitly in the prompt text passed as `description`; (b) it does not accept an output directory — it saves to a tool-managed location, so after generation copy/move the file to the skill's expected output path (e.g., `outputs/.../NN-xxx.png`). Reference images go in `reference_image_paths`.
    - **Other runtime-native tools** — if the runtime exposes a different native image tool (e.g., Hermes `image_generate`), use it the same way.
    - Otherwise, if exactly one non-native backend is installed (e.g., `baoyu-image-gen`), use it.
-   - Otherwise (multiple non-native backends with no runtime-native tool), ask the user once — batch with any other initial questions.
+   - Otherwise (multiple non-native backends with no runtime-native tool), ask the user once with any other initial questions. If confirmation was explicitly skipped, use the first compatible authorized backend.
 4. **If none are available**, tell the user and ask how to proceed.
 
 **⛔ Never substitute SVG, HTML, canvas, or other code-based rendering for raster image generation.** Codex `imagegen`'s own description says it should be used "when the output should be a bitmap asset rather than repo-native code or vector." If you cannot resolve a raster backend via step 3, fall through to step 4 and ask the user — do **not** silently emit SVG, write inline `<svg>` markup, or produce HTML/CSS art as a substitute. This applies even if the article/section seems "diagram-like": the consumer skill calling this rule has already decided that a raster image is what it needs.
@@ -42,7 +42,7 @@ When this skill needs to render an image, resolve the backend in this order:
 
 Setting `preferred_image_backend: ask` forces the step-3 prompt every run regardless of available backends. Users change the pinned backend via the `## Changing Preferences` section below.
 
-**Prompt file requirement (hard)**: write each image's full, final prompt to a standalone file under `prompts/` (naming: `NN-{type}-[slug].md`) BEFORE invoking any backend. The backend receives the prompt file (or its content); the file is the reproducibility record and lets you switch backends without regenerating prompts.
+**Prompt file requirement (hard)**: write each image's full, final prompt to a standalone file under `prompts/` (naming: `cover.md`) BEFORE invoking any backend. The backend receives the prompt file (or its content); the file is the reproducibility record and lets you switch backends without regenerating prompts.
 
 Concrete tool names (`imagegen`, `GenerateImage`, `image_generate`, `baoyu-image-gen`) above are examples — substitute the local equivalents under the same rule.
 
@@ -51,7 +51,7 @@ Concrete tool names (`imagegen`, `GenerateImage`, `image_generate`, `baoyu-image
 Default behavior: **confirm before generation**.
 
 - Treat explicit skill invocation, a file path, matched keywords/presets, `EXTEND.md` defaults, and any documented auto-selection as **recommendation inputs only**. None of them authorizes skipping confirmation.
-- Do **not** start Step 3 or Step 4 until the user confirms the dimensions / aspect / language / backend choices.
+- Do **not** start Step 3 or Step 4 until the user confirms the choices or opts out as specified below.
 - Skip confirmation only when the current request explicitly says to do so, for example: `--quick`, "直接生成", "不用确认", "跳过确认", "按默认出图", or equivalent wording. `quick_mode: true` in `EXTEND.md` counts as a standing explicit opt-out — set it only when you want every run to skip Step 2.
 - If confirmation is skipped explicitly, state the assumed dimensions / aspect / language / backend in the next user-facing update before generating.
 
@@ -146,7 +146,7 @@ Input → [Step 0: Preferences] ─┬─ Found → Continue
         ↓
 Analyze + Save Refs → [Output Dir] → [Confirm: 6 Dimensions] → Prompt → Generate → Complete
                                               ↓
-                                     (skip if --quick or all specified)
+                                     (skip if explicitly opted out)
 ```
 
 ### Step 0: Load Preferences ⛔ BLOCKING
@@ -194,8 +194,8 @@ Full confirmation flow and question format: [references/workflow/confirm-options
 
 | Condition | Skipped | Still Asked |
 |-----------|---------|-------------|
-| `--quick` or `quick_mode: true` | 6 dimensions | Aspect ratio (unless `--aspect`) |
-| All 6 + `--aspect` specified | All | None |
+| `--quick` or `quick_mode: true` | All | None. Use `--aspect`, then `default_aspect`, then `16:9` |
+| All 6 + `--aspect` specified | Known fields | Confirm remaining choices unless explicitly skipped |
 
 ### Step 3: Create Prompt
 
@@ -211,11 +211,11 @@ Save to `prompts/cover.md`. Template: [references/workflow/prompt-template.md](r
 ### Step 4: Generate Image
 
 1. **Backup existing** `cover.png` if regenerating
-2. **Select backend** via the `## Image Generation Tools` rule at the top: use whatever is available; if multiple, ask the user once. Do this once per session before any generation.
-3. **Write the full final prompt** to `prompts/01-cover-[slug].md` (hard requirement) BEFORE invoking the backend.
+2. **Select backend** via the `## Image Generation Tools` rule at the top: use whatever is available; if multiple, ask the user once unless opted out. In quick mode use the first compatible backend allowed by the user. Do this once per session before any generation.
+3. **Write the full final prompt** to `prompts/cover.md` (hard requirement) BEFORE invoking the backend.
 4. **Process references** from prompt frontmatter:
    - `direct` usage → pass via `--ref` (use ref-capable backend)
-   - `style`/`palette` → extract traits, append to prompt
+   - `style`/`palette` → extract traits, append to `prompts/cover.md` before invoking the backend
 5. **Generate**: Call the chosen backend with the prompt file, output path, aspect ratio.
    - **`codex-imagegen`**: see [references/codex-imagegen.md](references/codex-imagegen.md) for the invocation contract (preferred `baoyu-image-gen --provider codex-cli` path, runtime wrapper discovery, parameter notes, stdout schema, batch semantics).
    - **Codex `imagegen` (native)** or other runtime-native tools / `baoyu-image-gen` skill: per the rule in `## Image Generation Tools` above.

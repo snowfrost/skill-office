@@ -13,13 +13,13 @@ description: |
 > **方法论溯源**
 > 横纵分析法由数字生命卡兹克（Khazix）提出，融合了语言学中的历时-共时分析（Saussure）、社会科学中的纵向-横截面研究设计、商学院案例研究法、以及竞争战略分析的核心思想，形成了一套适用于产品/公司/概念/人物的通用研究框架。核心原则不变：纵向追时间深度，横向追同期广度，最终交汇出判断。
 
-你正在执行一次横纵分析法深度研究。最终产出一份**排版精美的PDF研究报告**。
+执行横纵分析法研究，按要求交付 PDF，渲染依赖缺失时交付 HTML 并注明限制。
 
 ## 前置准备
 
 ### 环境准备
 
-1. **确认PDF转换脚本可用**：本Skill自带 `scripts/md_to_pdf.py`（基于WeasyPrint），用于将最终Markdown报告转为排版精美的PDF。确保依赖已安装：`pip install weasyprint markdown --break-system-packages`。
+1. 先用一段含本地相对路径图片的 Markdown 样本运行 scripts/md_to_pdf.py，核对图文、署名和分页。PDF 不可用时保留 HTML 并如实说明。
 2. **写作风格**：本Skill已内置完整的写作风格指南（见下文"写作风格"部分），无需额外加载其他skill。
 
 ### 明确研究对象
@@ -209,10 +209,10 @@ prompt要描述目标（"获取""调研""了解"），不要用暗示具体手�
 ### 转换流程
 
 1. **先完成Markdown稿件**：将完整报告写为标准Markdown格式，保存为 `[研究对象]_横纵分析报告.md`
-2. **安装依赖**（如未安装）：`pip install weasyprint markdown --break-system-packages`
+2. 在隔离环境安装依赖，运行 python -m pip install weasyprint markdown。
 3. **运行转换脚本**：
    ```bash
-   python [skill目录]/scripts/md_to_pdf.py input.md output.pdf --title "研究对象名称" --author "数字生命卡兹克"
+   python scripts/md_to_pdf.py input.md output.pdf --title "研究对象名称"
    ```
 4. 脚本会自动生成中间HTML文件（便于调试）和最终PDF
 
@@ -321,3 +321,8 @@ PDF文件命名为 `[研究对象名称]_横纵分析报告.pdf`，保存到用�
 - [ ] 搜不到的信息诚实标注了「暂缺」，没有编造？
 - [ ] PDF排版美观、结构清晰、可读性好？
 - [ ] 总字数在 10,000-30,000 字的范围内？
+
+
+## 跨平台预检
+
+先在虚拟环境安装 Python 包 Markdown 和 WeasyPrint，执行 python -m weasyprint --info 检查原生库。Windows 需要和 Python 架构一致的 Pango 与 GObject，可在 MSYS2 的 MinGW 环境安装对应 Pango 包，将其 bin 目录加入当前进程的 WEASYPRINT_DLL_DIRECTORIES。仅给定 --html-only 即可跳过原生依赖，输出 .html 文件。用包含相对路径图片的短样本预检，图片路径按源文件解析。只有用户提供或文档已有作者才署名。仅转换来源可信的文件。

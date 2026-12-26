@@ -8,7 +8,7 @@ type CliArgs = {
   outputPath: string | null;
   imagesDir: string | null;
   refsDir: string;
-  provider: string;
+  provider: string | null;
   model: string | null;
   aspectRatio: string;
   quality: string;
@@ -35,9 +35,9 @@ Options:
   --outline <path>     Path to outline.md
   --prompts <path>     Path to prompts directory
   --output <path>      Path to output batch.json
-  --images-dir <path>  Directory for generated images
+  --images-dir <path>  Directory for generated images, relative to batch file
   --refs-dir <path>    Directory holding reference images, relative to batch file (default: references)
-  --provider <name>    Provider for baoyu-image-gen batch tasks (default: replicate)
+  --provider <name>    Provider for baoyu-image-gen batch tasks (optional, otherwise resolved at runtime)
   --model <id>         Explicit model for baoyu-image-gen batch tasks (default: resolved by baoyu-image-gen config/env)
   --ar <ratio>         Aspect ratio for all tasks (default: 16:9)
   --quality <level>    Quality for all tasks (default: 2k)
@@ -52,7 +52,7 @@ function parseArgs(argv: string[]): CliArgs {
     outputPath: null,
     imagesDir: null,
     refsDir: "references",
-    provider: "replicate",
+    provider: null,
     model: null,
     aspectRatio: "16:9",
     quality: "2k",
@@ -154,21 +154,26 @@ function parseOutline(content: string): OutlineEntry[] {
   for (const block of blocks) {
     const indexMatch = block.match(/^(\d+)/);
     const filenameMatch = block.match(/\*\*Filename\*\*:\s*(.+)/);
-    if (indexMatch && filenameMatch) {
-      entries.push({
-        index: parseInt(indexMatch[1]!, 10),
-        filename: filenameMatch[1]!.trim(),
-      });
+    if (!indexMatch || !filenameMatch) throw new Error("Incomplete illustration entry in outline");
+    if (entries.some(entry => entry.index === Number(indexMatch[1]))) {
+      throw new Error("Duplicate illustration number: " + indexMatch[1]);
     }
+    entries.push({
+      index: parseInt(indexMatch[1]!, 10),
+      filename: filenameMatch[1]!.trim(),
+    });
   }
   return entries;
 }
 
 async function findPromptFile(promptsDir: string, entry: OutlineEntry): Promise<string | null> {
+  if (!/^\d+-[^/\\]+\.(png|webp|jpe?g)$/i.test(entry.filename) ||
+      parseInt(entry.filename, 10) !== entry.index || /-backup-\d{8}-\d{6}/i.test(entry.filename)) {
+    throw new Error("Invalid illustration filename: " + entry.filename);
+  }
+  const expected = entry.filename.replace(/\.[^.]+$/, ".md");
   const files = await readdir(promptsDir);
-  const prefix = String(entry.index).padStart(2, "0");
-  const match = files.find((f) => f.startsWith(prefix) && f.endsWith(".md"));
-  return match ? path.join(promptsDir, match) : null;
+  return files.includes(expected) ? path.join(promptsDir, expected) : null;
 }
 
 async function main(): Promise<void> {
@@ -199,25 +204,28 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  const batchDir = path.dirname(path.resolve(args.outputPath));
+  const relativeToBatch = (file: string) => path.relative(batchDir, file).split(path.sep).join("/");
+  const missing: number[] = [];
   const tasks = [];
   for (const entry of entries) {
     const promptFile = await findPromptFile(args.promptsDir, entry);
     if (!promptFile) {
-      console.error(`Warning: No prompt file found for illustration ${entry.index}, skipping.`);
+      missing.push(entry.index);
       continue;
     }
 
-    const imageDir = args.imagesDir ?? path.dirname(args.outputPath);
+    const imageDir = path.resolve(batchDir, args.imagesDir ?? ".");
     const promptContent = await readFile(promptFile, "utf8");
     const refs = parsePromptReferences(promptContent)
       .filter((r) => r.usage === "direct")
-      .map((r) => path.posix.join(args.refsDir, r.filename));
+      .map((r) => relativeToBatch(path.resolve(batchDir, args.refsDir, r.filename)));
 
     const task: Record<string, unknown> = {
       id: `illustration-${String(entry.index).padStart(2, "0")}`,
-      promptFiles: [promptFile],
-      image: path.join(imageDir, entry.filename),
-      provider: args.provider,
+      promptFiles: [relativeToBatch(promptFile)],
+      image: relativeToBatch(path.join(imageDir, entry.filename)),
+      ...(args.provider ? { provider: args.provider } : {}),
       ar: args.aspectRatio,
       quality: args.quality,
     };
@@ -226,6 +234,7 @@ async function main(): Promise<void> {
     tasks.push(task);
   }
 
+  if (missing.length) throw new Error("Missing active prompts for illustrations: " + missing.join(", "));
   const output: Record<string, unknown> = { tasks };
   if (args.jobs) output.jobs = args.jobs;
 

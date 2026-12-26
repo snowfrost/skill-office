@@ -13,10 +13,13 @@ description: >-
   Do not trigger for pure coding/refactoring/debugging tasks, tidying data or
   prose (JSON, 周报, changelog announcements), or a bare "整理" with no
   project-knowledge context.
-compatibility: Requires filesystem read access. Writes and destructive actions follow the active agent, workspace, and user authorization rules. Git and rg improve verification; scripts/audit-inventory.sh needs Bash — without it, do the equivalent checks manually. Works on any Agent Skills platform.
 metadata:
   version: "3.0.0"
   category: knowledge-governance
+  compatibility: Requires filesystem read access. Writes and destructive actions follow
+    the active agent, workspace, and user authorization rules. Git and rg improve verification;
+    scripts/audit-inventory.sh needs Bash — without it, do the equivalent checks manually.
+    Works on any Agent Skills platform.
 ---
 
 # 洁癖 — Knowledge and Governance Closeout

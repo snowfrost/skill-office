@@ -10,7 +10,7 @@
 Generate images for WeChat Official Account (公众号) articles using Gemini 3 Pro Image API.
 
 Supports multiple aspect ratios:
-  --aspect cover    → 2.35:1 (900x383, 头条封面)
+  --aspect cover    → 2.35:1 (1800x766, 头条封面)
   --aspect wide     → 16:9 (1920x1080, 正文宽图)
   --aspect standard → 4:3 (1440x1080, 正文方图)
   --aspect square   → 1:1 (1080x1080, 方图)
@@ -145,7 +145,7 @@ def main():
             config=types.GenerateContentConfig(
                 response_modalities=["TEXT", "IMAGE"],
                 image_config=types.ImageConfig(
-                    image_size=output_resolution
+                    image_size=output_resolution, aspect_ratio=("21:9" if args.aspect == "cover" else aspect["ratio"])
                 )
             )
         )
@@ -165,40 +165,30 @@ def main():
 
                 image = PILImage.open(BytesIO(image_data))
 
-                # Ensure RGB mode for PNG
-                if image.mode == 'RGBA':
-                    rgb_image = PILImage.new('RGB', image.size, (255, 255, 255))
-                    rgb_image.paste(image, mask=image.split()[3])
-                    rgb_image.save(str(output_path), 'PNG')
-                elif image.mode == 'RGB':
-                    image.save(str(output_path), 'PNG')
-                else:
-                    image.convert('RGB').save(str(output_path), 'PNG')
+                from PIL import ImageOps
+                target = tuple(map(int, aspect["pixels"].split("x")))
+                requested = ("21:9" if args.aspect == "cover" else aspect["ratio"])
+                rw, rh = map(float, requested.split(":"))
+                image = ImageOps.exif_transpose(image)
+                if abs(image.width / image.height / (rw / rh) - 1) > 0.03:
+                    pending = output_path.with_name(output_path.stem + ".pending.png")
+                    image.save(pending, "PNG")
+                    raise SystemExit(f"比例不合格，已保留待修稿 {pending}，未交付或重试")
+                image = ImageOps.fit(image, target, method=PILImage.Resampling.LANCZOS)
+                if image.mode == "RGBA":
+                    rgb = PILImage.new("RGB", image.size, "white")
+                    rgb.paste(image, mask=image.getchannel("A"))
+                    image = rgb
+                image.convert("RGB").save(output_path, "PNG")
+                with PILImage.open(output_path) as checked:
+                    checked.load()
+                    if checked.size != target:
+                        raise SystemExit("保存后尺寸核验失败")
+                print(f"Image saved: {output_path.resolve()} ({target[0]}x{target[1]})")
                 image_saved = True
-
-        if image_saved:
-            full_path = output_path.resolve()
-            print(f"\nImage saved: {full_path}")
-
-            # Report image dimensions and check aspect ratio
-            saved_img = PILImage.open(str(output_path))
-            w, h = saved_img.size
-            actual_ratio = w / h
-
-            # Calculate expected ratio from preset
-            ratio_parts = aspect["ratio"].split(":")
-            expected_ratio = float(ratio_parts[0]) / float(ratio_parts[1])
-
-            print(f"Dimensions: {w}x{h} (ratio: {actual_ratio:.2f}, expected {aspect['ratio']} = {expected_ratio:.2f})")
-            if abs(actual_ratio - expected_ratio) > 0.15:
-                print(f"⚠️  Warning: Image ratio {actual_ratio:.2f} differs from expected {aspect['ratio']} ({expected_ratio:.2f}). Consider regenerating.")
-
-            # Special warning for cover safe zone
-            if args.aspect == "cover":
-                print(f"📌 Cover safe zone reminder: Core content must be within the center {h}x{h} square area for WeChat Moments cropping.")
-        else:
-            print("Error: No image was generated in the response.", file=sys.stderr)
-            sys.exit(1)
+                break
+        if not image_saved:
+            raise SystemExit("未返回图像")
 
     except Exception as e:
         print(f"Error generating image: {e}", file=sys.stderr)

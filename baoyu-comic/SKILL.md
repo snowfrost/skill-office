@@ -1,7 +1,6 @@
 ---
 name: baoyu-comic
 description: Knowledge comic creator supporting multiple art styles and tones. Creates original educational comics with detailed panel layouts and batch-capable image generation. Use when user asks to create "知识漫画", "教育漫画", "biography comic", "tutorial comic", or "Logicomix-style comic".
-version: 1.117.4
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-comic
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.117.4
 ---
 
 # Knowledge Comic Creator
@@ -263,7 +263,7 @@ Analyze → [Check Existing?] → [Confirm: Style + Reviews] → Storyboard → 
 
 **Execution strategy**: Generate the character sheet first when needed. Then build the selected page task list from saved prompt files and dispatch pages in batches per the `## Batch Generation Policy`: backend native batch first, runtime parallel tool calls second, sequential only as fallback. `--regenerate N` and `--images-only` apply the same batching rules to the selected existing prompts.
 
-**Backup rule**: existing `prompts/…md` and `…png` files → rename with `-backup-YYYYMMDD-HHMMSS` suffix before regenerating. Aspect ratio from storyboard (default `3:4`; preset may override).
+**Backup rule**: Move previous versions to a unique `backups/YYYYMMDD-HHMMSS-N/` directory, preserving relative paths. Keep one exact `**Filename**:` entry per active image in `storyboard.md`, in display order. Renumber consecutively before merging. Missing, duplicate or unordered entries stop export. Without a manifest, legacy folders use numbered images and skip timestamped backups. Aspect ratio from storyboard (default `3:4`; preset may override).
 
 **`--ref` failure recovery**: compress sheet → retry → still fails → drop `--ref` and embed character descriptions in the prompt text.
 

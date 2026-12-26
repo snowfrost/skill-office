@@ -1,11 +1,15 @@
 ---
 name: ljg-classic
 description: "古文逐字注解、组合排版、章节意旨图与全章解读生成器。把原文、字词注、句义注、无字顶部配图和章节解读排成一张可读的长 PNG。USE WHEN 用户调用 ljg-classic OR 要求给文言文、古诗文、经史子集做逐字注解、彩色夹注、章节解读、古文讲义图、章节配图。NOT FOR 只翻译一句古文、只写现代文章或通用内容卡片。"
-user_invocable: true
-version: "1.1.1"
+metadata:
+  user_invocable: true
+  version: 1.1.1
 ---
 
 # ljg-classic：古文笺
+
+单独安装即可运行。按本地工作流解读原文，同级写作技能为可选参考。
+
 
 原文是主干，注解贴着字词生长，章节解读把整章重新接成一个能运行的判断。最终交付一张标明书名与章节的 PNG 长图到 `$HOME/Downloads/`；生成与复验过程留在独占 `/tmp` 工作区。
 
@@ -32,7 +36,7 @@ Running the **AnnotateAndRender** workflow in the **ljg-classic** skill to annot
 - 青色解释字词与语法，朱色解释整句动作，赭色只标异文与不确定处；章节解读使用暖纸深墨，不用蓝色长正文。
 - 解读继承 `ljg-plain` 的直白中文和 `ljg-writes` 的「条件—机制—结果、迁移、边界」，但不显示「解读边界」等写作脚手架。
 - 默认调用内置 `image_gen` 生成一幅无字、低干扰的章节意旨图，放在章节标题与原文之间；图像不可用时继续生成无图版本并说明。
-- 每次运行先建立独占 `/tmp/ljg-classic-*` 工作区；JSON、HTML、manifest、意旨图、候选 PNG 与重叠 QA 切片都只放在该工作区。
+- 每次运行先建立独占系统临时工作区（如 ljg-classic-*）；JSON、HTML、manifest、意旨图、候选 PNG 与重叠 QA 切片都只放在该工作区。
 - 候选 PNG 完成硬验收后，才复制到 `$HOME/Downloads/` 作为最终卡片；用户显式指定另一最终路径时以本次指令为准。未经明确要求不覆盖同名文件。
 
 ## Gotchas

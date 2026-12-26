@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { publishAfterPreview } from './article-publication.js';
 import { parseMarkdown } from './md-to-html.js';
 import {
   CHROME_CANDIDATES_BASIC,
@@ -73,8 +74,12 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
   console.log(`[x-article] Cover: ${parsed.coverImage ?? 'none'}`);
   console.log(`[x-article] Content images: ${parsed.contentImages.length}`);
 
+  for (const file of [parsed.coverImage, ...parsed.contentImages.map(img => img.localPath)]) {
+    if (file && (!fs.existsSync(file) || !fs.statSync(file).isFile())) throw new Error("Missing image: " + file);
+  }
+  let coverReady = !parsed.coverImage;
   // Save HTML to temp file
-  const htmlPath = path.join(os.tmpdir(), 'x-article-content.html');
+  const htmlPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'x-article-')), 'content.html');
   await writeFile(htmlPath, parsed.html, 'utf-8');
   console.log(`[x-article] HTML saved to: ${htmlPath}`);
 
@@ -288,6 +293,7 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
             }
 
             if (modalClosed) {
+              coverReady = true;
               console.log('[x-article] Cover image applied, modal closed');
               await sleep(500);
               break;
@@ -599,7 +605,7 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
 
         // Count existing image blocks before paste
         const imgCountBefore = await cdp.send<{ result: { value: number } }>('Runtime.evaluate', {
-          expression: `document.querySelectorAll('section[data-block="true"][contenteditable="false"] img[src^="blob:"]').length`,
+          expression: `document.querySelectorAll('.DraftEditor-editorContainer section[data-block="true"][contenteditable="false"] img').length`,
           returnByValue: true,
         }, { sessionId });
 
@@ -627,7 +633,7 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
         const imgWaitStart = Date.now();
         while (Date.now() - imgWaitStart < 15_000) {
           const r = await cdp!.send<{ result: { value: number } }>('Runtime.evaluate', {
-            expression: `document.querySelectorAll('section[data-block="true"][contenteditable="false"] img[src^="blob:"]').length`,
+            expression: `document.querySelectorAll('.DraftEditor-editorContainer section[data-block="true"][contenteditable="false"] img').length`,
             returnByValue: true,
           }, { sessionId });
           if (r.result.value >= expectedImgCount) {
@@ -667,19 +673,20 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
       }
 
       const finalImgCount = await cdp.send<{ result: { value: number } }>('Runtime.evaluate', {
-        expression: `document.querySelectorAll('section[data-block="true"][contenteditable="false"] img[src^="blob:"]').length`,
+        expression: `document.querySelectorAll('.DraftEditor-editorContainer section[data-block="true"][contenteditable="false"] img').length`,
         returnByValue: true,
       }, { sessionId });
 
       const expectedCount = parsed.contentImages.length;
       const actualCount = finalImgCount.result.value;
 
-      if (remainingPlaceholders.length > 0 || actualCount < expectedCount) {
+      if (remainingPlaceholders.length > 0 || actualCount !== expectedCount) {
+        if (submit) throw new Error("Image verification failed. Publication blocked.");
         console.warn('[x-article] ⚠ POST-COMPOSITION CHECK FAILED:');
         if (remainingPlaceholders.length > 0) {
           console.warn(`[x-article]   Remaining placeholders: ${remainingPlaceholders.join(', ')}`);
         }
-        if (actualCount < expectedCount) {
+        if (actualCount !== expectedCount) {
           console.warn(`[x-article]   Image count: expected ${expectedCount}, found ${actualCount}`);
         }
         console.warn('[x-article]   Please check the article before publishing.');
@@ -687,6 +694,21 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
         console.log(`[x-article] ✓ Verification passed: ${actualCount} image(s), no remaining placeholders.`);
       }
     }
+
+    const readPage = async <T>(expression: string): Promise<T> => {
+      const result = await cdp!.send<{ result: { value: T } }>("Runtime.evaluate", {
+        expression, returnByValue: true,
+      }, { sessionId });
+      if (typeof result.result.value === "undefined") throw new Error("Unable to verify page state");
+      return result.result.value;
+    };
+    const review = await readPage<{ titleMatches: boolean; body: string; actualImages: number }>(`(() => {
+      const editor = document.querySelector('.DraftEditor-editorContainer [data-contents="true"]');
+      const title = document.querySelector(${JSON.stringify(titleSelectors)})?.value;
+      const loaded = Array.from(editor?.querySelectorAll('section[data-block="true"][contenteditable="false"] img') || [])
+        .filter(img => img.complete && img.naturalWidth > 0);
+      return { titleMatches: !!title && title === ${JSON.stringify(parsed.title)}, body: editor?.innerText || "", actualImages: loaded.length };
+    })()`);
 
     // Before preview: blur editor to trigger save
     console.log('[x-article] Triggering content save...');
@@ -719,27 +741,31 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
     }, { sessionId });
 
     if (previewClicked.result.value) {
-      console.log('[x-article] Preview opened');
+      console.log('[x-article] Preview requested');
       await sleep(3000);
     } else {
       console.log('[x-article] Preview button not found');
     }
 
-    // Check for publish button
     if (submit) {
-      console.log('[x-article] Publishing...');
-      const publishSelectors = JSON.stringify(I18N_SELECTORS.publishButton);
-      await cdp.send('Runtime.evaluate', {
-        expression: `(() => {
-          const selectors = ${publishSelectors};
-          for (const sel of selectors) {
+      await publishAfterPreview(submit, { ...review, expectedImages: parsed.contentImages.length, coverReady }, {
+        inPreview: async () => previewClicked.result.value && await readPage<boolean>(
+          `location.hostname === "x.com" && (location.pathname.includes("/preview") ||
+           !!document.querySelector('[data-testid="articlePreview"]')?.getClientRects().length)`),
+        clickPublish: () => readPage<boolean>(`(() => {
+          for (const sel of ${JSON.stringify(I18N_SELECTORS.publishButton)}) {
             const el = document.querySelector(sel);
-            if (el && !el.disabled) { el.click(); return true; }
+            if (el && el.getClientRects().length && !el.disabled && el.getAttribute('aria-disabled') !== 'true') {
+              el.click();
+              return true;
+            }
           }
           return false;
-        })()`,
-      }, { sessionId });
-      await sleep(3000);
+        })()`),
+        receipt: () => readPage<string>(`Array.from(document.querySelectorAll('[role="status"], [data-testid="toast"]'))
+          .filter(el => el.getClientRects().length).at(-1)?.innerText || ""`),
+        pause: () => sleep(500),
+      });
       console.log('[x-article] Article published!');
     } else {
       console.log('[x-article] Article composed (draft mode).');

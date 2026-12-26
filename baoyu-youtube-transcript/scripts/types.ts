@@ -66,6 +66,7 @@ export interface VideoMeta {
   coverImage: string;
   thumbnailUrl: string;
   language: LanguageMeta;
+  translatedTo?: string;
   chapters: Chapter[];
 }
 

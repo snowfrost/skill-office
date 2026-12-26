@@ -1,69 +1,32 @@
 ---
 name: huashu-skill-updater
-description: 检查并更新花叔系 skills。当用户说「检查skill更新」「更新花叔的skill」「skill是不是最新的」时触发；当会话中用到任何花叔系 skill（huashu-* / nuwa / darwin / freud / seedance / tramstop / dukou 等），且其安装目录里的 .huashu-skill-meta.json 的 last_checked 距今超过 30 天（或 git 安装的超过 30 天未 fetch）时，也应主动触发一次检查。
+description: "当用户要求检查或更新花叔系技能时盘点本地版本，按明确要求核验可信来源。安装更新需单独授权并备份。"
 ---
 
-# huashu-skill-updater — 花叔系 Skill 更新检查
+# 花叔系技能的来源与更新
 
-花叔的 skill 都在持续迭代（修 bug、补方法论、加能力）。这个 skill 负责让用户装过的版本不掉队。
+在技能根目录运行。只应在用户要求检查时访问已核准的 GitHub 来源。不会在使用其他技能时自动联网。先运行离线盘点。
 
-## 全量检查（首选）
+~~~bash
+python3 scripts/check_updates.py --skills-dir "/path/to/skills" --offline
+~~~
 
-```bash
-python3 ~/.claude/skills/huashu-skill-updater/scripts/check_updates.py
-```
+识别独立 Git 安装、带 .huashu-skill-meta.json 的复制安装，以及缺少元数据的 huashu-* 目录。清单中“未识别”表示无法核实来源或安装版本，不代表已最新。对本合集的普通文件复制，不能只凭目录名假定版本。
 
-脚本会扫描 skills 目录下所有花叔系 skill（识别标准：目录带 `.git` 且 origin 指向 alchaincyf，或存在 `.huashu-skill-meta.json`），逐个对比远程仓库最新 commit，输出「已最新 / 有更新 / 无法判断」三态报告。有更新时 exit code 为 1，方便接 cron。
+## 复制安装和更新
 
-检查完成后（无论有无更新）加 `--mark-checked` 再跑一次，或直接一步到位：
+1. 确认上游仓库、目标子目录和安装目录。取得已核验提交的干净检出，检查候选内容、安全边界，完成该项测试。合集本身更新用原仓库的工作流程，切勿在合集里覆盖源码。
+2. 从已核准的 Git 仓库安装单项或更新一个普通副本。下例的 --skills-dir 是独立的目标安装目录，不能与来源嵌套。脚本读取来源 origin 与 HEAD，写入每项来源、版本和日期，检查副本文件及哈希。默认仅预览。已有副本先查看本地改动，确认保留方式和目标后再加 --apply。
+~~~bash
+python3 scripts/install_copy.py "/path/to/source/huashu-slides" --skills-dir "/path/to/skills"
+~~~
+3. 执行时在同一文件系统暂存，备份旧目录后改名安装。替换失败会尝试恢复原目录并保留备份位置。备份放在安装目录的同级位置，便于手动核对和恢复。Windows 若文件被占用，先退出占用程序，不要删除现有目录。更新本技能本身时从另外的检出运行脚本。
+4. 对独立 Git 安装，先核对当前分支、工作区、上游与差异。只有目标一致、工作区干净且获授权才允许快进更新，失败停止，不强制重置。
 
-```bash
-python3 ~/.claude/skills/huashu-skill-updater/scripts/check_updates.py --mark-checked
-```
+## 在线核查
 
-## 执行更新
+~~~bash
+python3 scripts/check_updates.py --skills-dir "/path/to/skills" --mark-checked
+~~~
 
-- git 安装的 skill（独立仓库）：`git -C ~/.claude/skills/<名字> pull --ff-only`
-- 复制安装的 skill（huashu-skills 内置，或 dukou）：重新 clone 来源仓库到临时目录，把对应子目录覆盖复制回去，然后更新 `.huashu-skill-meta.json` 里的 `commit` 和 `installed_at`：
-
-```bash
-git clone --depth 1 https://github.com/alchaincyf/huashu-skills.git /tmp/huashu-skills-update
-rm -rf ~/.claude/skills/<名字> && cp -r /tmp/huashu-skills-update/<名字> ~/.claude/skills/
-```
-
-更新前如果用户对该 skill 做过本地改动（`git status` 有未提交修改，或复制安装的目录 mtime 晚于 installed_at），先提醒用户会被覆盖，让用户确认。
-
-## 元数据约定
-
-复制安装的 skill 必须在其目录里带一个 `.huashu-skill-meta.json`（安装它的 agent 负责写入）：
-
-```json
-{
-  "name": "huashu-slides",
-  "repo": "alchaincyf/huashu-skills",
-  "subdir": "huashu-slides",
-  "commit": "安装时来源仓库的 HEAD sha（git rev-parse HEAD）",
-  "installed_at": "YYYY-MM-DD",
-  "last_checked": "YYYY-MM-DD"
-}
-```
-
-git clone 安装的 skill 不需要这个文件，`.git` 本身就是元数据。另外每个独立仓库 skill 的 SKILL.md 末尾自带「版本自检」段：agent 使用该 skill 时读目录里的 `.last-update-check`（一行日期），30 天内检查过就静默跳过，到期才联网对比一次。`check_updates.py --mark-checked` 会同时刷新这个文件，避免刚全量检查完又被单个 skill 的自检重复提醒。
-
-## 每月定期检查
-
-推荐用户任选其一：
-
-- 每月对 agent 说一句「检查花叔skill更新」
-- 挂 cron，每月 1 号早上跑一次：
-
-```
-0 9 1 * * python3 ~/.claude/skills/huashu-skill-updater/scripts/check_updates.py --mark-checked
-```
-
-## 给 agent 的行为规则
-
-1. 触发本 skill 后先跑 `check_updates.py`，把报告翻译成人话给用户：哪些最新、哪些落后几个 commit、更新命令是什么。
-2. 不要不问就更新——列出有更新的 skill，让用户决定更新哪些（用户明确说「全部更新」除外）。
-3. 会话中用到某个花叔系 skill 时，顺手看一眼它目录里的 `.huashu-skill-meta.json`（或 `.git` 的 FETCH_HEAD mtime）：超过 30 天没检查就在完成当前任务后提一句「这个 skill 30 天没检查更新了，要不要看看」，不要打断当前任务。
-4. skills 目录不在 `~/.claude/skills/` 时（项目级安装、其他 agent），用 `--skills-dir` 指定。
+查询来源仓库默认分支的 HEAD，与安装提交不同仅表示待比较，可能是其他子目录、分支差异或本地领先。先看实际子目录差异再决定是否更新。仅当两端版本均有效时才写检查日期；不想写入就移除 --mark-checked。在线模式退出码 0 表示来源版本一致，1 表示有差异，2 表示有未识别、失败或没有目标。离线模式只盘点，不能得出已最新结论。

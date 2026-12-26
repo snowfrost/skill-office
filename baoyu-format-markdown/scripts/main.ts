@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { readFileSync, writeFileSync } from "fs";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -30,12 +31,6 @@ const DEFAULT_OPTIONS: Required<FormatOptions> = {
   spacing: true,
   emphasis: true,
 };
-
-function decodeHtmlEntities(text: string): string {
-  return text.replace(/&#x([0-9A-Fa-f]+);/g, (_, hex) =>
-    String.fromCodePoint(parseInt(hex, 16))
-  );
-}
 
 function formatFrontmatter(value: string): string | null {
   try {
@@ -77,11 +72,8 @@ function formatMarkdownContent(
     }
   });
 
-  let result = processor.stringify(tree);
-  if (options.emphasis) {
-    result = decodeHtmlEntities(result);
-  }
-  return result;
+  // remark already decodes text entities. Keep code and escaped Markdown literal.
+  return processor.stringify(tree);
 }
 
 export function formatMarkdown(
@@ -160,7 +152,7 @@ Options:
   return { filePath, options };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { filePath, options } = parseArgs(process.argv.slice(2));
 
   if (!filePath) {

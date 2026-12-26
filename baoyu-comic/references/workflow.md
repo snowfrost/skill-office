@@ -339,7 +339,7 @@ Create image generation prompts for all pages.
 1. Create prompt following art style + tone guidelines
 2. Include character visual descriptions for consistency
 3. Save to `prompts/NN-{cover|page}-[slug].md`
-   - **Backup rule**: If prompt file exists, rename to `prompts/NN-{cover|page}-[slug]-backup-YYYYMMDD-HHMMSS.md`
+   - **Backup rule**: If prompt file exists, rename to `backups/YYYYMMDD-HHMMSS-N/prompts/NN-{cover|page}-[slug].md`
 
 **Prompt File Format**:
 ```markdown
@@ -494,7 +494,7 @@ When character sheet was skipped or `--ref` failed:
    - `output_file`: `NN-{cover|page}-[slug].png`
    - `aspect_ratio`: from storyboard (default `3:4`; preset may override)
    - `refs`: character sheet and verified direct user refs when Strategy A is active
-2. **Backup rule**: Before dispatching a task, if its image file exists, rename it to `NN-{cover|page}-[slug]-backup-YYYYMMDD-HHMMSS.png`.
+2. **Backup rule**: Before dispatching a task, if its image file exists, rename it to `backups/YYYYMMDD-HHMMSS-N/NN-{cover|page}-[slug].png`.
 3. Dispatch tasks in batches:
    - Native batch backend: send all eligible page tasks, or chunks of `generation_batch_size` if the backend has a practical limit.
    - Runtime parallel calls: issue up to `generation_batch_size` image calls concurrently, then continue with the next chunk.

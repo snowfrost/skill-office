@@ -12,14 +12,14 @@ description: EXTEND.md YAML schema for baoyu-infographic user preferences
 version: 1
 
 preferred_layout: null    # any of the 21 layouts (see Layout Gallery in SKILL.md) or null
-preferred_style: null     # any of the 21 styles (see Style Gallery in SKILL.md) or null
+preferred_style: null     # any of the 22 styles (see Style Gallery in SKILL.md) or null
 preferred_aspect: null    # landscape|portrait|square|null  (custom W:H also accepted)
 
 language: null            # zh|en|ja|ko|null (null = auto-detect from source)
 
 preferred_image_backend: auto   # auto|ask|<backend-id>
 
-custom_styles:            # extra style definitions merged with the 21 built-ins
+custom_styles:            # extra style definitions merged with the 22 built-ins
   - name: my-brand
     description: "Short description shown in Step 3 recommendations"
     prompt_fragment: "Style traits to inject into Step 5 prompt"
@@ -36,7 +36,7 @@ custom_styles:            # extra style definitions merged with the 21 built-ins
 | `preferred_aspect` | string\|null | null | Default aspect for Step 4 (named preset or W:H string) |
 | `language` | string\|null | null | Output language (null = auto-detect from source content) |
 | `preferred_image_backend` | string | `auto` | Image backend selection. `auto` = prefer runtime-native tool, fall back to the only installed backend, ask if multiple non-native are present. `ask` = always confirm on every run. `<backend-id>` (e.g., `codex-imagegen`, `baoyu-image-gen`, `image_generate`) = pin this backend when available; fall back to `auto` when it isn't. Absent = `auto`. |
-| `custom_styles` | array | [] | Additional styles available alongside the 21 built-ins |
+| `custom_styles` | array | [] | Additional styles available alongside the 22 built-ins |
 
 Backend resolution logic is documented in the `## Image Generation Tools` section of `SKILL.md`. This doc only defines the field.
 
@@ -64,7 +64,7 @@ See the **Layout Gallery (21)** table in `SKILL.md` for the canonical list. Comm
 
 ## Style Options
 
-See the **Style Gallery (21)** table in `SKILL.md` for the canonical list. Common picks:
+See the **Style Gallery (22)** table in `SKILL.md` for the canonical list. Common picks:
 
 | Value | Description |
 |-------|-------------|

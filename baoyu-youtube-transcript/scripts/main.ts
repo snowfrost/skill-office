@@ -7,6 +7,7 @@ import {
   ensureDir,
   hasCachedData,
   loadMeta,
+  matchesCaption,
   loadSentences,
   loadSnippets,
   lookupVideoDir,
@@ -53,6 +54,7 @@ async function fetchAndCache(
     ? buildVideoMetaFromYtDlp(source.info, videoId, languageMeta, chapters)
     : buildVideoMeta(source.data, videoId, languageMeta, chapters);
 
+  meta.translatedTo = opts.translate;
   const videoDir = registerVideoDir(videoId, slugify(meta.channel), slugify(meta.title), baseDir);
   ensureDir(join(videoDir, "meta.json"));
 
@@ -91,10 +93,24 @@ async function processVideo(videoId: string, opts: Options): Promise<VideoResult
 
   if (!needsFetch && videoDir) {
     meta = loadMeta(videoDir);
-    snippets = loadSnippets(videoDir);
-    sentences = loadSentences(videoDir);
-    const wantedLanguages = opts.translate ? [opts.translate] : opts.languages;
-    if (!wantedLanguages.includes(meta.language.code)) needsFetch = true;
+    needsFetch = !matchesCaption(meta, videoId, opts);
+    if (!needsFetch) {
+      snippets = loadSnippets(videoDir);
+      if (!Array.isArray(snippets) || !snippets.length || snippets.some(s =>
+          typeof s?.text !== "string" || !Number.isFinite(s.start) || !Number.isFinite(s.duration))) {
+        throw new Error("Invalid transcript cache. Use --refresh to download again.");
+      }
+      sentences = [];
+      if (opts.format !== "srt") {
+        try {
+          sentences = loadSentences(videoDir);
+        } catch { /* rebuild from locally cached raw captions below */ }
+        if (!Array.isArray(sentences) || !sentences.length || sentences.some(s => typeof s?.text !== "string")) {
+          sentences = segmentIntoSentences(snippets);
+          writeFileSync(join(videoDir, "transcript-sentences.json"), JSON.stringify(sentences, null, 2));
+        }
+      }
+    }
     if (!needsFetch && meta.chapters.length > 0 && meta.chapters.some((chapter: any) => chapter.end === undefined)) {
       for (let i = 0; i < meta.chapters.length; i++) {
         meta.chapters[i].end = i < meta.chapters.length - 1
@@ -236,13 +252,18 @@ async function main() {
     process.exit(1);
   }
 
+  if (opts.videoIds.length > 1 && opts.output) {
+    throw new Error("Use --output-dir for multiple videos to avoid overwriting a single output.");
+  }
   for (const videoId of opts.videoIds) {
     try {
+      if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new Error("Invalid video ID");
       const result = await processVideo(videoId, opts);
-      if (result.error) console.error(`Error (${result.videoId}): ${result.error}`);
+      if (result.error) throw new Error(result.error);
       else if (result.filePath) console.log(result.filePath);
       else if (result.content) console.log(result.content);
     } catch (error) {
+      process.exitCode = 1;
       console.error(`Error (${videoId}): ${(error as Error).message}`);
     }
   }

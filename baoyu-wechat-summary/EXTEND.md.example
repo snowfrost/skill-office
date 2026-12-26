@@ -28,7 +28,7 @@ default_version: normal
 # default_time_range: 7d
 
 # OPTIONAL — override the root directory where digest folders live. Default
-# resolves to `{project_root}/wechat`. Useful if you want a shared archive
+# resolves to `~/.local/share/baoyu-wechat-summary`. Useful if you want a shared archive
 # outside the current project.
 # data_root: ~/Documents/wechat-digests
 
@@ -37,3 +37,7 @@ default_version: normal
 # 请选用群里【不存在】的人物/机器人名，以免与真人 @ 混淆。
 # Default: bot, 精华bot
 # bot_aliases: bot, 精华bot
+
+# Enable separately only after explicit opt-in for the intended group.
+retain_profiles: false
+retain_memory: false

@@ -153,7 +153,7 @@ A: 检查是否有大量图片，考虑压缩图片或使用外链。
 首次使用需要安装 Python 依赖：
 
 ```bash
-pip3 install markdown2 weasyprint
+python -m pip install Markdown weasyprint
 ```
 
 如果遇到 WeasyPrint 安装问题（macOS）：
@@ -183,7 +183,7 @@ python scripts/convert.py whitepaper.md --title "产品白皮书" --author "团�
 ## 技术实现
 
 本 Skill 使用：
-- **markdown2**：Markdown 解析（支持扩展语法）
+- **Markdown**：Markdown 解析（支持扩展语法）
 - **WeasyPrint**：HTML to PDF 转换（支持 CSS3）
 - **苹果设计系统**：SF 字体、专业配色、现代排版
 
@@ -201,3 +201,8 @@ python scripts/convert.py whitepaper.md --title "产品白皮书" --author "团�
 > **花叔出品** | AI Native Coder · 独立开发者
 > 公众号「花叔」| 30万+粉丝 | AI工具与效率提升
 > 代表作：小猫补光灯（AppStore付费榜Top1）·《一本书玩转DeepSeek》
+
+
+## 跨平台预检
+
+先在虚拟环境安装 Python 包 Markdown 和 WeasyPrint，执行 python -m weasyprint --info 检查原生库。Windows 需要和 Python 架构一致的 Pango 与 GObject，可在 MSYS2 的 MinGW 环境安装对应 Pango 包，将其 bin 目录加入当前进程的 WEASYPRINT_DLL_DIRECTORIES。仅给定 --html-only 即可跳过原生依赖，输出 .html 文件。用包含相对路径图片的短样本预检，图片路径按源文件解析。只有用户提供或文档已有作者才署名。仅转换来源可信的文件。

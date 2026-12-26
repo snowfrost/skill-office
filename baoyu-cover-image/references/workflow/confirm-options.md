@@ -8,12 +8,12 @@ Validate all 6 dimensions + aspect ratio.
 
 | Condition | Skipped Questions | Still Asked |
 |-----------|-------------------|-------------|
-| `--quick` flag | Type, Palette, Rendering, Text, Mood, Font | **Aspect Ratio** (unless `--aspect` specified) |
-| All 6 dimensions + `--aspect` specified | All | None |
-| `quick_mode: true` in EXTEND.md | Type, Palette, Rendering, Text, Mood, Font | **Aspect Ratio** (unless `--aspect` specified) |
+| `--quick` flag | All | None |
+| All 6 dimensions + `--aspect` specified | Known fields | Confirm remaining choices unless explicitly skipped |
+| `quick_mode: true` in EXTEND.md | All | None |
 | Otherwise | None | All 7 questions |
 
-**Important**: Aspect ratio is ALWAYS asked unless explicitly specified via `--aspect` CLI flag. User presets in EXTEND.md are shown as recommended option, not auto-selected.
+**Quick mode** skips confirmation. Resolve aspect ratio from `--aspect`, then `default_aspect`, then `16:9`. Otherwise ask for any unspecified aspect ratio and show the preset as the recommendation.
 
 ## Quick Mode Output
 

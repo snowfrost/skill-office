@@ -34,98 +34,7 @@ interface ArticleOptions {
   cdpPort?: number;
 }
 
-async function sendQrToTelegram(session: ChromeSession): Promise<void> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!botToken || !chatId) return;
-
-  // Wait for QR to render before extracting
-  await sleep(2000);
-
-  try {
-    // Try to extract QR image from DOM first (avoids full-page screenshot noise)
-    const domResult = await session.cdp.send<{ result: { value: string } }>('Runtime.evaluate', {
-      expression: `
-        (function() {
-          const selectors = [
-            '.login__type__container__scan img',
-            '.login_img img',
-            '#login_container img',
-            '.qrcode img',
-            'img[src*="qrcode"]',
-            'img[src*="login"]',
-          ];
-          for (const sel of selectors) {
-            const el = document.querySelector(sel);
-            if (el?.src && !el.src.startsWith('data:,')) return el.src.startsWith('data:') ? el.src : 'url:' + el.src;
-          }
-          const canvas = document.querySelector('canvas');
-          if (canvas) try { return canvas.toDataURL('image/png'); } catch {}
-          return '';
-        })()
-      `,
-      returnByValue: true,
-    }, { sessionId: session.sessionId });
-
-    const raw = (domResult.result.value as string) ?? '';
-    let imgBuffer: Buffer;
-
-    if (raw.startsWith('data:image')) {
-      imgBuffer = Buffer.from(raw.split(',')[1] ?? '', 'base64');
-    } else if (raw.startsWith('url:')) {
-      // Fetch inside Chrome to carry WeChat session cookies
-      const imgUrl = raw.slice(4);
-      const inBrowserFetch = await session.cdp.send<{ result: { value: string } }>('Runtime.evaluate', {
-        expression: `
-          (async () => {
-            const resp = await fetch(${JSON.stringify(imgUrl)}, { credentials: 'include' });
-            const buf = await resp.arrayBuffer();
-            const bytes = new Uint8Array(buf);
-            let b = '';
-            for (let i = 0; i < bytes.length; i++) b += String.fromCharCode(bytes[i]);
-            return btoa(b);
-          })()
-        `,
-        returnByValue: true,
-        awaitPromise: true,
-      }, { sessionId: session.sessionId });
-      imgBuffer = Buffer.from((inBrowserFetch.result.value as string) ?? '', 'base64');
-    } else {
-      // Fallback: viewport screenshot (smaller than full-page; QR is usually in viewport)
-      const screenshotResp = await session.cdp.send<{ data: string }>(
-        'Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }, { sessionId: session.sessionId }
-      );
-      imgBuffer = Buffer.from(screenshotResp.data ?? '', 'base64');
-    }
-
-    const boundary = `tgboundary${Date.now()}`;
-    const parts: Buffer[] = [
-      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n${chatId}\r\n`),
-      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\nWeChat QR code — please scan to log in\r\n`),
-      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="photo"; filename="qr.png"\r\nContent-Type: image/png\r\n\r\n`),
-      imgBuffer,
-      Buffer.from(`\r\n--${boundary}--\r\n`),
-    ];
-    const tgResp = await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
-      method: 'POST',
-      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
-      body: Buffer.concat(parts),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const tgJson = await tgResp.json() as { ok: boolean; description?: string };
-    if (tgJson.ok) {
-      console.log('[wechat] QR code sent to Telegram.');
-    } else {
-      console.error('[wechat] Telegram send failed:', tgJson.description);
-    }
-  } catch (err) {
-    console.error('[wechat] Failed to send QR to Telegram:', err);
-  }
-}
-
 async function waitForLogin(session: ChromeSession, timeoutMs = 120_000): Promise<boolean> {
-  // Notify via Telegram if configured (no-op when env vars absent)
-  await sendQrToTelegram(session);
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const url = await evaluate<string>(session, 'window.location.href');
@@ -187,7 +96,7 @@ async function copyImageToClipboard(imagePath: string): Promise<void> {
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
   const copyScript = path.join(__dirname, './copy-to-clipboard.ts');
-  const result = spawnSync('npx', ['-y', 'bun', copyScript, 'image', imagePath], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [copyScript, 'image', imagePath], { stdio: 'inherit' });
   if (result.status !== 0) throw new Error(`Failed to copy image: ${imagePath}`);
 }
 
@@ -435,12 +344,12 @@ async function parseMarkdownWithPlaceholders(
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
   const mdToWechatScript = path.join(__dirname, 'md-to-wechat.ts');
-  const args = ['-y', 'bun', mdToWechatScript, markdownPath];
+  const args = [mdToWechatScript, path.resolve(markdownPath)];
   if (theme) args.push('--theme', theme);
   if (color) args.push('--color', color);
   if (!citeStatus) args.push('--no-cite');
 
-  const result = spawnSync('npx', args, { stdio: ['inherit', 'pipe', 'pipe'] });
+  const result = spawnSync(process.execPath, args, { stdio: ['inherit', 'pipe', 'pipe'] });
   if (result.status !== 0) {
     const stderr = result.stderr?.toString() || '';
     throw new Error(`Failed to parse markdown: ${stderr}`);
@@ -854,6 +763,14 @@ export async function postArticle(options: ArticleOptions): Promise<void> {
   if (effectiveTitle && effectiveTitle.length > 64) throw new Error(`Title too long: ${effectiveTitle.length} chars (max 64)`);
   if (!content && !effectiveHtmlFile) throw new Error('Either --content, --html, or --markdown is required');
 
+  if (effectiveHtmlFile && !fs.existsSync(effectiveHtmlFile)) throw new Error("HTML file not found");
+  // Even filling an editor may trigger platform autosave. Never open one for a preview.
+  if (!submit) {
+    console.log('[wechat] Local preview only. No browser opened or draft saved.');
+    console.log(effectiveHtmlFile || content);
+    return;
+  }
+
   let cdp: CdpConnection;
   let chrome: ReturnType<typeof import('node:child_process').spawn> | null = null;
 
@@ -915,8 +832,7 @@ export async function postArticle(options: ArticleOptions): Promise<void> {
 
     const url = await evaluate<string>(session, 'window.location.href');
     if (!url.includes('/cgi-bin/')) {
-      const hasTelegram = !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
-      console.log(`[wechat] Not logged in. Please scan QR code...${hasTelegram ? ' (sending to Telegram)' : ''}`);
+      console.log('[wechat] Not logged in. Scan the QR code in your local browser.');
       const loggedIn = await waitForLogin(session);
       if (!loggedIn) throw new Error('Login timeout');
     }
@@ -1112,7 +1028,7 @@ Options:
   --author <name>    Author name
   --summary <text>   Article summary
   --image <path>     Content image, can repeat (only with --content)
-  --submit           Save as draft
+  --submit           Open the browser and save a draft (default: local preview only)
   --profile <dir>    Chrome profile directory
   --account <alias>  Select account by alias (for multi-account setups)
   --cdp-port <port>  Connect to existing Chrome debug port instead of launching new instance

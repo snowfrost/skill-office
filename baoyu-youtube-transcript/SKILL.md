@@ -1,7 +1,6 @@
 ---
 name: baoyu-youtube-transcript
 description: Downloads YouTube video transcripts/subtitles and cover images by URL or video ID. Supports multiple languages, translation, chapters, and speaker identification. Caches raw data for fast re-formatting. Use when user asks to "get YouTube transcript", "download subtitles", "get captions", "YouTube字幕", "YouTube封面", "视频封面", "video thumbnail", "video cover image", or provides a YouTube URL and wants the transcript/subtitle text or cover image extracted.
-version: 1.1.0
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-youtube-transcript
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.1.0
 ---
 
 # YouTube Transcript
@@ -102,7 +102,7 @@ Accepts any of these as video input:
 ```
 youtube-transcript/
 ├── .index.json                          # Video ID → directory path mapping (for cache lookup)
-└── {channel-slug}/{title-full-slug}/
+└── {channel-slug}/{title-full-slug}-{video-id}-{case-tag}/
     ├── meta.json                        # Video metadata (title, channel, description, duration, chapters, etc.)
     ├── transcript-raw.json              # Raw transcript snippets from YouTube API (cached)
     ├── transcript-sentences.json        # Sentence-segmented transcript (split by punctuation, merged across snippets)
@@ -125,7 +125,7 @@ On first fetch, the script saves:
 - `transcript-sentences.json` — sentence-segmented transcript (`{ text, start: "HH:mm:ss", end: "HH:mm:ss" }[]`), split by sentence-ending punctuation (`.?!…。？！` etc.), timestamps proportionally allocated by character length, CJK-aware text merging
 - `imgs/cover.jpg` — video thumbnail
 
-Subsequent runs for the same video use cached data (no network calls). Use `--refresh` to force re-fetch. If a different language is requested, the cache is automatically refreshed.
+Cache hits require the same video ID, acceptable language, translation target and caption type. SRT uses raw captions directly. Missing sentence data is rebuilt for Markdown. The directory suffix distinguishes video IDs even on case-insensitive systems. Batch failures leave successful outputs in place and return a nonzero status. Use `--refresh` to force re-fetch. If a different language is requested, the cache is automatically refreshed.
 
 When YouTube returns anti-bot / blocked responses on the direct InnerTube path, the script retries with alternate client identities and then falls back to `yt-dlp` if available. If fallback is needed but `yt-dlp` is unavailable, the agent should decide how to make `yt-dlp` available and continue rather than pushing the installation decision to the user.
 

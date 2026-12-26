@@ -642,3 +642,11 @@ test("path normalization, worker count, and retry classification follow expected
   );
   assert.equal(isRetryableGenerationError(new Error("socket hang up")), true);
 });
+
+test("batch provider respects explicit CLI selection and permits per-task config overrides", () => {
+  const cli = parseArgs(["--provider", "google"]);
+  assert.equal(createTaskArgs(cli, {}, ".").provider, "google");
+  assert.throws(() => createTaskArgs(cli, { provider: "replicate" }, "."), /Conflicting providers/);
+  const defaults = mergeConfig(makeArgs(), { default_provider: "google" });
+  assert.equal(createTaskArgs(defaults, { provider: "replicate" }, ".").provider, "replicate");
+});

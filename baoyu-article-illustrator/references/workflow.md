@@ -302,7 +302,7 @@ references:                    # Only if references provided
 
 For each illustration in the outline:
 
-1. **Create prompt file**: `{output-dir}/prompts/NN-{type}-{slug}.md`
+1. **Create prompt file** (use the exact outline image stem, changing only the extension): `{output-dir}/prompts/NN-{type}-{slug}.md`
 2. **Include YAML frontmatter**:
    ```yaml
    ---
@@ -322,7 +322,7 @@ For each illustration in the outline:
    - `STYLE`: Describe line treatment, texture, mood, character rendering per style rules
    - `ASPECT`: Specify ratio (e.g., `16:9`)
 7. **Apply defaults**: composition requirements, character rendering, text guidelines, watermark
-8. **Backup rule**: If prompt file exists, rename to `prompts/NN-{type}-{slug}-backup-YYYYMMDD-HHMMSS.md`
+8. **Backup rule**: If prompt file exists, rename to `backups/YYYYMMDD-HHMMSS-N/prompts/NN-{type}-{slug}.md`
 
 **Verification** ⛔: Before proceeding to 5.2, confirm ALL prompt files exist:
 ```

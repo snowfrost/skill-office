@@ -19,12 +19,6 @@ from html.parser import HTMLParser
 
 # (正则, 级别, 说明) —— ERROR 会被公众号编辑器过滤掉或导致样式失效
 FORBIDDEN = [
-    (re.compile(r"<style[\s>]", re.I), "ERROR", "<style> 标签会被过滤，样式必须内联"),
-    (re.compile(r"<script[\s>]", re.I), "ERROR", "<script> 标签会被过滤"),
-    (re.compile(r"</?div[\s>]", re.I), "ERROR", "<div> 会被改写，请用 <section>"),
-    (re.compile(r"<link[\s>]", re.I), "ERROR", "外部 <link>（CSS/字体）会被过滤"),
-    (re.compile(r"\sclass\s*=", re.I), "ERROR", "class 属性会被剥离，请用内联 style"),
-    (re.compile(r"\sid\s*=", re.I), "ERROR", "id 属性会被剥离"),
     (re.compile(r"position\s*:\s*(fixed|absolute|sticky)", re.I), "ERROR",
      "position fixed/absolute/sticky 不被支持"),
     (re.compile(r"float\s*:", re.I), "ERROR", "float 不被支持"),
@@ -51,17 +45,27 @@ class LeafChecker(HTMLParser):
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
+        self.forbidden = []
         self.stack = []           # [(tag, is_leaf, is_code)]
         self.leaf_depth = 0       # 处于 span[leaf] 内的嵌套计数
         self.code_depth = 0       # 处于代码区（等宽/pre）内的嵌套计数
         self.span_leaf_count = 0  # 全文 span leaf 总数
-        self.unwrapped = []       # (文本片段, 父标签) —— 未被 leaf 包裹的中文文本
+        self.unwrapped = []       # (文本片段, 父标签) —— 未被 leaf 包裹的文本
         self.half_punct = []      # 正文里疑似半角标点的片段
 
     def handle_starttag(self, tag, attrs):
+        if tag in {"div", "style", "script", "link"}:
+            self.forbidden.append(f"禁用标签 <{tag}>，请使用公众号支持的标签及内联样式")
+        for key, value in attrs:
+            if key in {"class", "id"}:
+                self.forbidden.append(f"禁用属性 {key}，请使用内联 style")
+            if key == "style" and value:
+                self.forbidden.extend(msg for rx, _, msg in FORBIDDEN if rx.search(value))
+        if tag in {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}:
+            return
         ad = dict(attrs)
         is_leaf = tag == "span" and "leaf" in ad
-        is_code = bool(CODE_STYLE.search(ad.get("style", "") or ""))
+        is_code = tag in {"pre", "code"} or bool(CODE_STYLE.search(ad.get("style", "") or ""))
         if is_leaf:
             self.span_leaf_count += 1
             self.leaf_depth += 1
@@ -82,7 +86,7 @@ class LeafChecker(HTMLParser):
 
     def handle_data(self, data):
         text = data.strip()
-        if not text or not CJK.search(text):
+        if not text:
             return
         if any(t in SKIP_TAGS for t, _, _ in self.stack):
             return  # <head>/<title>/<style>/<script> 内文字不进公众号正文
@@ -90,7 +94,7 @@ class LeafChecker(HTMLParser):
             parent = self.stack[-1][0] if self.stack else "(root)"
             snippet = text[:24] + ("…" if len(text) > 24 else "")
             self.unwrapped.append((snippet, parent))
-        if self.code_depth == 0 and (HALF_PUNCT.search(text)
+        if self.code_depth == 0 and CJK.search(text) and (HALF_PUNCT.search(text)
                                      or ASCII_QUOTE.search(text)):
             snippet = text[:24] + ("…" if len(text) > 24 else "")
             self.half_punct.append(snippet)
@@ -99,27 +103,19 @@ class LeafChecker(HTMLParser):
 def validate(html, name="<input>"):
     errors, warnings = [], []
 
-    for rx, level, msg in FORBIDDEN:
-        hits = len(rx.findall(html))
-        if hits:
-            (errors if level == "ERROR" else warnings).append(
-                f"{msg}（命中 {hits} 处）")
-
     checker = LeafChecker()
     try:
         checker.feed(html)
-    except Exception as e:  # 容错：解析失败不致命，只提示
-        warnings.append(f"HTML 解析中断: {e}")
+        checker.close()
+    except Exception as e:
+        errors.append(f"HTML 解析中断: {e}")
 
-    has_cjk = bool(CJK.search(html))
-    if has_cjk and checker.span_leaf_count == 0:
-        errors.append("全文没有任何 <span leaf=\"\"> 包裹——"
-                      "粘贴到公众号后样式会大面积丢失")
-    elif checker.unwrapped:
+    errors.extend(dict.fromkeys(checker.forbidden))
+    if checker.unwrapped:
         sample = "；".join(f"「{s}」(在 <{p}> 内)"
                            for s, p in checker.unwrapped[:5])
-        warnings.append(
-            f"{len(checker.unwrapped)} 处中文文本未被 <span leaf> 包裹，"
+        errors.append(
+            f"{len(checker.unwrapped)} 处文本未被 <span leaf> 包裹，"
             f"样式可能丢失。例：{sample}")
 
     if checker.half_punct:

@@ -1,13 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "fs";
+import { readFileSync } from "fs";
 import { join, basename } from "path";
 import { PDFDocument, rgb } from "pdf-lib";
 
-interface SlideInfo {
-  filename: string;
-  path: string;
-  index: number;
-  promptPath?: string;
-}
+import { findSlideImages, type SlideInfo } from "./slides";
 
 function parseArgs(): { dir: string; output?: string } {
   const args = process.argv.slice(2);
@@ -28,42 +23,6 @@ function parseArgs(): { dir: string; output?: string } {
   }
 
   return { dir, output };
-}
-
-function findSlideImages(dir: string): SlideInfo[] {
-  if (!existsSync(dir)) {
-    console.error(`Directory not found: ${dir}`);
-    process.exit(1);
-  }
-
-  const files = readdirSync(dir);
-  const slidePattern = /^(\d+)-slide-.*\.(png|jpg|jpeg)$/i;
-  const promptsDir = join(dir, "prompts");
-  const hasPrompts = existsSync(promptsDir);
-
-  const slides: SlideInfo[] = files
-    .filter((f) => slidePattern.test(f))
-    .map((f) => {
-      const match = f.match(slidePattern);
-      const baseName = f.replace(/\.(png|jpg|jpeg)$/i, "");
-      const promptPath = hasPrompts ? join(promptsDir, `${baseName}.md`) : undefined;
-
-      return {
-        filename: f,
-        path: join(dir, f),
-        index: parseInt(match![1], 10),
-        promptPath: promptPath && existsSync(promptPath) ? promptPath : undefined,
-      };
-    })
-    .sort((a, b) => a.index - b.index);
-
-  if (slides.length === 0) {
-    console.error(`No slide images found in: ${dir}`);
-    console.error("Expected format: 01-slide-*.png, 02-slide-*.png, etc.");
-    process.exit(1);
-  }
-
-  return slides;
 }
 
 async function createPdf(slides: SlideInfo[], outputPath: string) {

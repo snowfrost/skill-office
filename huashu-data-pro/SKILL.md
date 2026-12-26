@@ -126,9 +126,7 @@ PPT风格的具体参数 → `references/visual-design-system.md`
 
 ### 依赖
 
-PPT制作需要：`pptxgenjs`, `playwright`, `sharp`（Node.js）
-Excel分析需要：`pandas`, `openpyxl`（Python）
-缺失时自动安装，不让用户手动处理。
+读取 Excel 和 PPTX 需要 pandas、openpyxl、tabulate、python-pptx 和 Pillow，见 requirements.txt。JSON 输出为单个对象，Excel 按 sheets 下的表名组织，PPTX 包含 total 与 slides。图表导出需要 pptxgenjs、playwright、sharp、jszip 和 Playwright 对应的 Chromium。每张图表占用一个占位区，缺少数据或图表数量不符会终止。请使用项目的隔离环境。
 
 ### 截图
 
@@ -146,7 +144,7 @@ npx playwright screenshot "file:///path/to/file.html" output.png \
 | HTML可视化模板（KPI看板/表格/图表/诊断卡/流程图） | `references/html-templates.md` |
 | 详细工作流（数据分析/Excel/报告/HTML报告/PPT制作） | `references/workflows.md` |
 | 投放/广告分析领域知识（ROI公式/维度/法则） | `references/ad-analytics.md` |
-| 18种经验证的视觉风格库 | `~/.claude/skills/image-to-slides/references/proven-styles-gallery.md` |
+| 更多风格示例（可选） | 邻近的 huashu-slides/references 或本技能的 visual-design-system.md |
 | 20种设计哲学参考 | `design-philosophy` skill |
 
 ---

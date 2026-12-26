@@ -1,10 +1,10 @@
 ---
 name: baoyu-infographic
 description: Generate professional infographics with 21 layout types and 22 visual styles. Analyzes content, recommends layout×style combinations, and generates publication-ready infographics. Use when user asks to create "infographic", "信息图", "visual summary", "可视化", or "高密度信息大图".
-version: 1.117.4
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-infographic
+  version: 1.117.4
 ---
 
 # Infographic Generator
@@ -181,7 +181,7 @@ Default combination: `bento-grid` + `craft-handmade` (fallback recommendation on
 
 ## Keyword Shortcuts
 
-When the user's input contains these keywords, use the mapped layout as the leading Step 3 recommendation and promote the listed styles to the top of the Step 3 list. Skip content-based layout inference for matched keywords. Append any `Prompt Notes` to the Step 5 prompt.
+Resolve each dimension independently. Explicit user choices (including `--layout`, `--style` and `--aspect`) win. For omitted fields use the most specific keyword row first (高密度信息大图 before 信息图), then saved preferences, content inference and defaults. Apply notes only from the winning row and only where compatible with the user’s choices. For fields still open when the user's input contains these keywords, use the mapped layout as the leading Step 3 recommendation and promote the listed styles to the top of the Step 3 list. Skip content-based layout inference for matched keywords. Append any `Prompt Notes` to the Step 5 prompt.
 
 | User Keyword | Layout | Recommended Styles | Default Aspect | Prompt Notes |
 |--------------|--------|--------------------|----------------|--------------|
@@ -256,7 +256,7 @@ See `references/structured-content-template.md` for detailed format.
 
 ### Step 3: Recommend Combinations
 
-**3.1 Check Keyword Shortcuts first**: If user input matches a keyword from the **Keyword Shortcuts** table, use the associated layout as the leading recommendation and prioritize associated styles as top recommendations. Skip content-based layout inference.
+**3.1 Check Keyword Shortcuts first**: Keep explicitly selected fields fixed. For unspecified fields apply the most specific matching row from **Keyword Shortcuts**, then saved preferences. Infer a layout from content only if none of these rules specified it.
 
 **3.2 Otherwise**, recommend 3-5 layout×style combinations based on:
 - Data structure → matching layout
@@ -272,7 +272,7 @@ Ask the user to confirm the questions below following the [User Input Tools](#us
 
 | Priority | Question | When | Options |
 |----------|----------|------|---------|
-| 1 | **Combination** | Always | 3+ layout×style combos with rationale |
+| 1 | **Combination** | Always | Confirm explicitly selected values. For open fields offer up to 3 compatible combinations with rationale. |
 | 2 | **Aspect** | Always | Named presets (landscape/portrait/square) or custom W:H ratio (e.g., 3:4, 4:3, 2.35:1) |
 | 3 | **Language** | Only if source ≠ user language | Language for text content |
 | 4 | **Image Backend** | Only if step 3 of the `## Image Generation Tools` rule needs to ask (no runtime-native tool AND multiple non-native backends, OR `preferred_image_backend: ask`) | Available backends |
@@ -318,7 +318,7 @@ Report: topic, layout, style, aspect, language, image backend, output path, file
 - `references/structured-content-template.md` - Content format
 - `references/base-prompt.md` - Prompt template
 - `references/layouts/<layout>.md` - 21 layout definitions
-- `references/styles/<style>.md` - 21 style definitions
+- `references/styles/<style>.md` - 22 style definitions
 
 ## Changing Preferences
 

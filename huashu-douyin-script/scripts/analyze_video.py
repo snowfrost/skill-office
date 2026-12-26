@@ -59,8 +59,15 @@ def upload_and_wait(client, file_path: str) -> object:
     video_file = client.files.upload(file=file_path)
     print(f"Upload complete: {video_file.name}", file=sys.stderr)
 
-    while not video_file.state or video_file.state.name != "ACTIVE":
-        print(f"  Processing... ({video_file.state})", file=sys.stderr)
+    deadline = time.monotonic() + 300
+    while True:
+        state = getattr(video_file.state, "name", str(video_file.state))
+        if state == "ACTIVE":
+            break
+        if state in {"FAILED", "ERROR", "CANCELLED", "EXPIRED"}:
+            raise SystemExit(f"视频处理失败 {state}")
+        if time.monotonic() >= deadline:
+            raise SystemExit("视频处理轮询超时，请核实平台状态，不要重复上传")
         time.sleep(5)
         video_file = client.files.get(name=video_file.name)
 
@@ -110,6 +117,11 @@ def main():
     )
 
     args = parser.parse_args()
+    import math
+    if (args.start or 0) < 0 or args.end is not None and args.end <= (args.start or 0):
+        parser.error("需满足 0 <= start < end")
+    if args.fps is not None and (not math.isfinite(args.fps) or args.fps <= 0):
+        parser.error("fps 必须为正数")
 
     api_key = get_api_key(args.api_key)
     if not api_key:
@@ -136,6 +148,16 @@ def main():
 
     # Build content parts
     parts = []
+    metadata = {}
+    video_meta = {}
+    if args.start is not None:
+        video_meta["start_offset"] = f"{args.start}s"
+    if args.end is not None:
+        video_meta["end_offset"] = f"{args.end}s"
+    if args.fps is not None:
+        video_meta["fps"] = args.fps
+    if video_meta:
+        metadata["video_metadata"] = types.VideoMetadata(**video_meta)
 
     if is_youtube_url(args.video):
         # YouTube URL - direct input
@@ -143,22 +165,13 @@ def main():
         part_kwargs = {
             "file_data": types.FileData(file_uri=args.video)
         }
-        if args.start is not None or args.end is not None or args.fps is not None:
-            video_meta = {}
-            if args.start is not None:
-                video_meta["start_offset"] = f"{args.start}s"
-            if args.end is not None:
-                video_meta["end_offset"] = f"{args.end}s"
-            if args.fps is not None:
-                video_meta["fps"] = args.fps
-            part_kwargs["video_metadata"] = types.VideoMetadata(**video_meta)
-        parts.append(types.Part(**part_kwargs))
+        parts.append(types.Part(**part_kwargs, **metadata))
 
     elif is_url(args.video):
         # Other URL
         print(f"Analyzing video URL: {args.video}", file=sys.stderr)
         parts.append(types.Part(
-            file_data=types.FileData(file_uri=args.video)
+            file_data=types.FileData(file_uri=args.video), **metadata
         ))
 
     else:
@@ -174,7 +187,7 @@ def main():
         if file_size <= 20:
             # Inline upload for small files
             print("Using inline upload (< 20MB)", file=sys.stderr)
-            video_bytes = open(file_path, "rb").read()
+            video_bytes = Path(file_path).read_bytes()
 
             # Detect MIME type
             ext = Path(file_path).suffix.lower()
@@ -188,7 +201,7 @@ def main():
             mime_type = mime_map.get(ext, "video/mp4")
 
             parts.append(types.Part(
-                inline_data=types.Blob(data=video_bytes, mime_type=mime_type)
+                inline_data=types.Blob(data=video_bytes, mime_type=mime_type), **metadata
             ))
         else:
             # File API for large files
@@ -196,16 +209,7 @@ def main():
             part_kwargs = {
                 "file_data": types.FileData(file_uri=video_file.uri)
             }
-            if args.start is not None or args.end is not None or args.fps is not None:
-                video_meta = {}
-                if args.start is not None:
-                    video_meta["start_offset"] = f"{args.start}s"
-                if args.end is not None:
-                    video_meta["end_offset"] = f"{args.end}s"
-                if args.fps is not None:
-                    video_meta["fps"] = args.fps
-                part_kwargs["video_metadata"] = types.VideoMetadata(**video_meta)
-            parts.append(types.Part(**part_kwargs))
+            parts.append(types.Part(**part_kwargs, **metadata))
 
     # Add text prompt
     parts.append(types.Part(text=args.prompt))

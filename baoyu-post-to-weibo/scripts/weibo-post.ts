@@ -1,3 +1,4 @@
+import { reviewUpload, type MediaState } from './upload-review.js';
 import fs from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -170,35 +171,57 @@ export async function postToWeibo(options: WeiboPostOptions): Promise<void> {
 
       await cdp.send('DOM.enable', {}, { sessionId });
 
-      const { root } = await cdp.send<{ root: { nodeId: number } }>('DOM.getDocument', {}, { sessionId });
-
-      const { nodeId } = await cdp.send<{ nodeId: number }>('DOM.querySelector', {
-        nodeId: root.nodeId,
-        selector: '#homeWrap input[type="file"]',
+      // Scope both selection and verification to the nearest composer, excluding the timeline.
+      const scope = `(() => {
+        let box = document.querySelector('#homeWrap textarea')?.parentElement;
+        while (box && box.id !== 'homeWrap' && box !== document.body) {
+          if (box.querySelector('input[type="file"]')) return box;
+          box = box.parentElement;
+        }
+        return null;
+      })()`;
+      await cdp.send('DOM.getDocument', {}, { sessionId });
+      const input = await cdp.send<{ result: { objectId?: string } }>('Runtime.evaluate', {
+        expression: scope + '?.querySelector(\'input[type="file"]\')',
       }, { sessionId });
-
-      if (!nodeId || nodeId === 0) {
-        throw new Error('File input not found. Make sure the Weibo compose area is visible.');
-      }
-
+      if (!input.result.objectId) throw new Error('File input not found in the active Weibo composer.');
+      const { nodeId } = await cdp.send<{ nodeId: number }>('DOM.requestNode', {
+        objectId: input.result.objectId,
+      }, { sessionId });
+      if (!nodeId) throw new Error('Unable to resolve the active Weibo file input.');
+      const inspect = async () => {
+        const result = await cdp!.send<{ result: { value: MediaState[] } }>('Runtime.evaluate', {
+          expression: `Array.from((${scope})?.querySelectorAll('img, video') || []).map(el => ({
+            src: el.currentSrc || el.src,
+            loaded: el.tagName === 'IMG' ? el.complete && el.naturalWidth > 0 : el.readyState >= 1,
+            pending: !!el.closest('[aria-busy="true"], [class*="uploading"]') ||
+              !!el.parentElement?.querySelector('progress, [role="progressbar"]'),
+            failed: !!el.error || !!el.closest('[class*="error"], [class*="failed"]')
+          }))`,
+          returnByValue: true,
+        }, { sessionId });
+        return result.result.value;
+      };
+      const before = await inspect();
       await cdp.send('DOM.setFileInputFiles', {
         nodeId,
         files: absolutePaths,
       }, { sessionId });
 
       console.log('[weibo-post] Files set on input. Waiting for upload...');
-      await sleep(2000);
-
-      const uploadCheck = await cdp.send<{ result: { value: number } }>('Runtime.evaluate', {
-        expression: `document.querySelectorAll('#homeWrap img[src^="blob:"], #homeWrap img[src^="data:"], #homeWrap video').length`,
-        returnByValue: true,
-      }, { sessionId });
-
-      if (uploadCheck.result.value > 0) {
-        console.log(`[weibo-post] Upload verified (${uploadCheck.result.value} media item(s) detected)`);
-      } else {
-        console.warn('[weibo-post] Upload may still be in progress. Please verify in browser.');
+      let review = reviewUpload(before, await inspect(), absolutePaths);
+      let consecutive = 0;
+      const deadline = Date.now() + 60_000;
+      while (Date.now() < deadline) {
+        consecutive = review.verified ? consecutive + 1 : 0;
+        if (consecutive >= 2) break;
+        await sleep(750);
+        review = reviewUpload(before, await inspect(), absolutePaths);
       }
+      if (consecutive < 2) throw new Error(
+        "Cannot confirm all new previews (" + review.ready + "/" + absolutePaths.length +
+        "). Check the files in the editor: " + absolutePaths.join(", "));
+      console.log('[weibo-post] All new previews loaded. Verify server upload completion manually.');
     }
 
     console.log('[weibo-post] Post composed. Please review and click the publish button in the browser.');

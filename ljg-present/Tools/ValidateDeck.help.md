@@ -50,4 +50,4 @@ bun Tools/ValidateDeck.ts --help
 
 ## Boundary
 
-本工具验证静态结构，不替代真实浏览器。字体 fallback、实际换行、视觉节奏和每页最终 `fitScale` 仍需在 Interceptor 隔离浏览器中检查。
+本工具验证静态结构，不替代真实浏览器。字体 fallback、实际换行、视觉节奏和每页最终 `fitScale` 仍需在 Interceptor 或等效的隔离浏览器中检查。

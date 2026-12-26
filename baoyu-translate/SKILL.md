@@ -6,7 +6,6 @@ description: >-
   "localize", "本地化", "refined translation", "精细翻译", "proofread translation", "快速翻译", "快翻",
   "这篇文章翻译一下", or provides a URL/file with translation intent. Supports three modes
   (quick/normal/refined) with custom glossary support.
-version: 1.117.3
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-translate
@@ -14,6 +13,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.117.3
 ---
 
 # Translator
@@ -175,17 +175,17 @@ Before translating chunks:
 3. **Split into chunks**: Use `${BUN_X} {baseDir}/scripts/main.ts <file> [--max-words <chunk_max_words>] [--output-dir <output-dir>]`
    - Parses markdown blocks (headings, paragraphs, lists, code blocks, tables, etc.)
    - Splits at markdown block boundaries to preserve structure
-   - If a single block exceeds the threshold, falls back to line splitting, then word splitting
+   - Oversized prose splits at sentences, then words or CJK characters. Headings, code, tables and raw HTML are kept intact and may exceed the limit. Use the returned `output_dir` as `{run}` for this run. Its `manifest.json` lists the source `files` in order.
 4. **Assemble translation prompt**:
    - Main agent reads `01-analysis.md` (if exists) and assembles shared context using Part 1 of [references/subagent-prompt-template.md](references/subagent-prompt-template.md) — inlining: target style, content background, merged glossary, and translation challenges
    - Save as `02-prompt.md` in the output directory (shared context only, no task instructions)
 5. **Draft translation via subagents** (if Agent tool available):
    - Spawn one subagent **per chunk**, all in parallel (Part 2 of the template)
-   - Each subagent reads `02-prompt.md` for shared context, receives chunk position info (chunk N of M + brief context of where it sits in the argument), translates its chunk, saves to `chunks/chunk-NN-draft.md`
+   - Each subagent reads `02-prompt.md` for shared context, receives chunk position info (chunk N of M + brief context of where it sits in the argument), translates its chunk, saves to `{run}/chunk-NN-draft.md`
    - Consistency is guaranteed by the shared `02-prompt.md` (glossary, figurative language mapping, comprehension challenges, source voice, and translation challenges from analysis)
    - If no chunks (content under threshold): spawn one subagent for the entire source file
    - If Agent tool is unavailable, translate chunks sequentially inline using `02-prompt.md`
-6. **Merge**: Once all subagents complete, combine translated chunks in order. If `chunks/frontmatter.md` exists, prepend it. Save as `03-draft.md` (refined) or `translation.md` (normal)
+6. **Merge**: Once all subagents complete, combine the translated counterparts of `{run}/manifest.json` entries in order. Stop if any draft is missing. Only prepend `{run}/frontmatter.md` when this manifest has `frontmatter: true`. Never glob earlier runs. Save as `03-draft.md` (refined) or `translation.md` (normal)
 7. All intermediate files (source chunks + translated chunks) are preserved in `chunks/`
 
 **After chunked draft is merged**, return control to main agent for critical review, revision, and polish (Step 4).

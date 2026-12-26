@@ -1,38 +1,23 @@
-#!/bin/bash
-# ljg-push: sync updated ljg-* skills to github repo (ljg-skills),
-# pushing to master (org-mode style) then md (markdown style).
-#
-# Usage:
-#   bash Push.sh             # detect + push both branches
-#   bash Push.sh --dry-run   # show what would happen, don't push
-#   bash Push.sh --force     # skip detect, sync all ljg-* skills
-
+#!/usr/bin/env bash
+# Always preview the current branch unless --publish is explicitly supplied.
 set -euo pipefail
-
-# === Configuration (HARDCODED) ===
-SKILLS_REPO="$HOME/code/ljg-skills"
-SKILLS_LOCAL="$HOME/.agents/skills"
-REPO_URL="git@github.com:lijigang/ljg-skills.git"
-
-# === Args ===
-DRY_RUN=0
-FORCE=0
-SKIP_README_CHECK=0
+SKILLS_REPO="${LJG_REPO:-}"
+SKILLS_LOCAL="${LJG_SOURCE:-}"
+REPO_URL="${LJG_ORIGIN:-}"
+BRANCH="${LJG_BRANCH:-}"
+PUBLISH=0
+CONVERT=0
+PREVIEW=0
+SELECTED=()
 for arg in "$@"; do
   case "$arg" in
-    --dry-run)            DRY_RUN=1 ;;
-    --force)              FORCE=1 ;;
-    --skip-readme-check)  SKIP_README_CHECK=1 ;;
+    --dry-run) PREVIEW=1 ;;
+    --publish) PUBLISH=1 ;;
+    --markdown) CONVERT=1 ;;
+    ljg-*) SELECTED+=("$arg") ;;
     *) echo "Unknown arg: $arg" >&2; exit 2 ;;
   esac
 done
-
-# dry-run implicitly bypasses README hard-gate (so users still see the warning
-# but don't have to fix it before the dry-run can complete)
-if [ "$DRY_RUN" = "1" ]; then
-  SKIP_README_CHECK=1
-fi
-
 # === Helpers ===
 
 log()  { printf '\033[36m%s\033[0m\n' "$*"; }
@@ -59,106 +44,26 @@ RSYNC_SCOPE_ARGS=(
   --exclude='.DS_Store'
 )
 
+# sed's in-place suffix is mandatory on BSD and optional on GNU.
+edit_file() {
+  if sed --version >/dev/null 2>&1; then sed -i "$@"; else sed -i '' "$@"; fi
+}
+
 rsync_skill_tree() {
-  local source_dir="$1"
-  local target_dir="$2"
+  local source_dir="$1" target_dir="$2"
   shift 2
-  rsync "${RSYNC_SCOPE_ARGS[@]}" "$@" "$source_dir/" "$target_dir/"
-}
-
-# Ignore directory-only and timestamp-only records. For a permission-only file
-# record, compare the one mode bit Git tracks: executability.
-rsync_has_material_changes() {
-  local source_dir="$1"
-  local target_dir="$2"
-  local change_code relative_path deletion_path source_exec target_exec
-
-  while IFS='|' read -r change_code relative_path; do
-    [ -n "$change_code" ] || continue
-    if [[ "$change_code" == \*deleting* ]]; then
-      deletion_path="$relative_path"
-      [ -n "$deletion_path" ] || deletion_path=${change_code#\*deleting }
-      [[ "$deletion_path" == */ ]] || return 0
-      continue
+  # Windows-native Bun passes C:\... to Bash. A colon denotes a remote
+  # transfer to rsync. Use the rsync distribution's POSIX form instead.
+  if [[ "$source_dir" =~ ^[A-Za-z]: || "$target_dir" =~ ^[A-Za-z]: || -n "${MSYSTEM:-}" ]]; then
+    # Avoid /tmp: different MSYS distributions can mount it at different locations.
+    source_dir=$(cygpath -am "$source_dir" | sed -E 's@^([a-zA-Z]):/@/\1/@')
+    target_dir=$(cygpath -am "$target_dir" | sed -E 's@^([a-zA-Z]):/@/\1/@')
+    if ! MSYS2_ARG_CONV_EXCL='*' rsync --list-only "$source_dir/SKILL.md" >/dev/null 2>&1; then
+      source_dir="/cygdrive$source_dir"
+      target_dir="/cygdrive$target_dir"
     fi
-    [ "${change_code:1:1}" = "d" ] && continue
-    # macOS ships Bash 3.2, where backslashes on an unquoted `=~` RHS are
-    # consumed before regex matching. The old regex therefore treated content
-    # codes such as `>fcsT....` as timestamp-only. Match rsync's exact
-    # nine-character timestamp records instead.
-    if [ "$change_code" = ".f..t...." ] || [ "$change_code" = ".f..T...." ]; then
-      continue
-    fi
-
-    if [ "${change_code:1:1}" = "f" ] \
-        && [[ "$change_code" == *p* ]] \
-        && [[ "$change_code" != *c* ]] \
-        && [[ "$change_code" != *s* ]] \
-        && [[ "$change_code" != *+* ]]; then
-      source_exec=0
-      target_exec=0
-      [ -x "$source_dir/$relative_path" ] && source_exec=1
-      [ -x "$target_dir/$relative_path" ] && target_exec=1
-      [ "$source_exec" != "$target_exec" ] && return 0
-      continue
-    fi
-
-    return 0
-  done
-  return 1
-}
-
-setup_repo() {
-  if [ ! -d "$SKILLS_REPO" ]; then
-    log "Cloning $REPO_URL → $SKILLS_REPO"
-    mkdir -p "$(dirname "$SKILLS_REPO")"
-    git clone "$REPO_URL" "$SKILLS_REPO"
-    return
   fi
-  # Verify it's the right repo
-  local actual
-  actual=$(cd "$SKILLS_REPO" && git remote get-url origin 2>/dev/null || echo "")
-  if [[ "$actual" != *"lijigang/ljg-skills"* ]]; then
-    err "$SKILLS_REPO exists but origin is '$actual', not ljg-skills."
-    err "Fix: move/remove $SKILLS_REPO and re-run."
-    exit 1
-  fi
-}
-
-# Detect skills with content differences (local vs repo).
-# Echoes one skill name per line.
-detect_updates() {
-  for local_skill in "$SKILLS_LOCAL"/ljg-*; do
-    [ -d "$local_skill" ] || continue
-    # A prefixed workspace/eval directory is not a publishable skill unless its
-    # root contains the skill entrypoint. This keeps benchmark snapshots such as
-    # ljg-book-workspace out of README checks, rsync, commits, and releases.
-    [ -f "$local_skill/SKILL.md" ] || continue
-    local name
-    name=$(basename "$local_skill")
-    local repo_skill="$SKILLS_REPO/skills/$name"
-    if [ ! -d "$repo_skill" ]; then
-      echo "$name"
-    else
-      local changes
-      changes=$(rsync_skill_tree "$local_skill" "$repo_skill" \
-        --dry-run --itemize-changes --out-format='%i|%n%L')
-      if rsync_has_material_changes "$local_skill" "$repo_skill" <<< "$changes"; then
-        echo "$name"
-      fi
-    fi
-  done
-}
-
-# List all ljg-* skills in local (force mode).
-list_all_local() {
-  for local_skill in "$SKILLS_LOCAL"/ljg-*; do
-    [ -d "$local_skill" ] || continue
-    [ -f "$local_skill/SKILL.md" ] || continue
-    local name
-    name=$(basename "$local_skill")
-    echo "$name"
-  done
+  MSYS2_ARG_CONV_EXCL='*' rsync "${RSYNC_SCOPE_ARGS[@]}" "$@" "$source_dir/" "$target_dir/"
 }
 
 # Bump patch version in plugin.json + marketplace.json. Echoes new version.
@@ -171,8 +76,8 @@ bump_version() {
   minor=$(echo "$current" | cut -d. -f2)
   patch=$(echo "$current" | cut -d. -f3)
   new="$major.$minor.$((patch + 1))"
-  sed -i '' "s/\"version\": \"$current\"/\"version\": \"$new\"/" "$plugin"
-  sed -i '' "s/\"version\": \"$current\"/\"version\": \"$new\"/" "$marketplace"
+  edit_file "s/\"version\": \"$current\"/\"version\": \"$new\"/" "$plugin"
+  edit_file "s/\"version\": \"$current\"/\"version\": \"$new\"/" "$marketplace"
   echo "$new"
 }
 
@@ -280,7 +185,7 @@ mdize_skill() {
       preserve_crlf=1
     fi
     bun "$SKILLS_LOCAL/ljg-push/Tools/MdizeEmbeddedOrg.ts" "$file"
-    sed -i '' \
+    edit_file \
       -e 's/__qa\.org/__qa.md/g' \
       -e 's/__paper\.org/__paper.md/g' \
       -e 's/__think\.org/__think.md/g' \
@@ -386,7 +291,7 @@ mdize_skill() {
       -e 's/检查 Denote 与 org-lint/检查 Denote/g' \
       "$file"
     if [ "$skill_name" = "ljg-is" ]; then
-      sed -i '' \
+      edit_file \
         -e 's/Org 笔记/Markdown 笔记/g' \
         -e 's/Denote\/Org/Denote\/Markdown/g' \
         -e 's/`#+schema: ljg-is-v2`/`schema: ljg-is-v2`/g' \
@@ -394,13 +299,13 @@ mdize_skill() {
         "$file"
     fi
     if [ "$skill_name" = "ljg-invest" ]; then
-      sed -i '' \
+      edit_file \
         -e 's/PROJECT_NAME\.org/PROJECT_NAME.md/g' \
         -e 's/example-ai\.org/example-ai.md/g' \
         "$file"
     fi
     if [ "$skill_name" = "ljg-blind" ]; then
-      sed -i '' \
+      edit_file \
         -e 's/## org 严格语法（禁混 markdown）/## Markdown 严格语法（禁混 Org）/g' \
         -e 's/标题用 `\*` \/ `\*\*` \/ `\*\*\*`，不要 `#`/标题用 `#` \/ `##` \/ `###`，不要用星号充当标题/g' \
         -e 's/加粗 `\*字\*`，斜体 `\/字\/`，等宽 `~code~`/加粗 `**字**`，斜体 `*字*`，等宽 `code`/g' \
@@ -410,7 +315,7 @@ mdize_skill() {
         "$file"
     fi
     if [ "$skill_name" = "ljg-learn" ]; then
-      sed -i '' \
+      edit_file \
         -e 's/分隔线用空行或 org 标题层级区分，不用 `---`（markdown 分隔符）/分隔线用空行或 Markdown 标题层级区分；需要分隔线时使用 `---`/g' \
         -e 's/列表用 `- item` 或 `1. item`，不用 markdown 的 `\* item`（因为 `\*` 在 org 中是标题）/列表用 `- item` 或 `1. item`；标题使用 `#`/g' \
         -e 's/代码用 `~code~` 或 `=code=`，不用反引号/代码使用反引号包裹/g' \
@@ -418,21 +323,21 @@ mdize_skill() {
         "$file"
     fi
     if [ "$skill_name" = "ljg-qa" ]; then
-      sed -i '' \
+      edit_file \
         -e 's/列表用 `- item`，不用 `\* item`（`\*` 在 org 是标题）/列表用 `- item`；标题使用 `#`/g' \
         -e 's/代码用 `~code~` 或 `=code=`，不用反引号/代码使用反引号包裹/g' \
         "$file"
     fi
-    sed -E -i '' \
+    edit_file -E \
       -e 's/^#\+(title|subtitle|date|filetags|identifier|source|author|authors|venue):/\1:/' \
       "$file"
     perl -pi -e 's/^#\+(TITLE|SUBTITLE|DATE|FILETAGS|IDENTIFIER|SOURCE|AUTHOR|AUTHORS|VENUE):/\L$1:/;' "$file"
-    sed -i '' -e 's/^filetags:/tags:/' "$file"
+    edit_file -e 's/^filetags:/tags:/' "$file"
     # A line-start bullet label followed by a full-width colon is structural,
     # so it is safe to distinguish from ambiguous prose emphasis.
     perl -pi -e 's/^- \*([^*\n]+)\*：/- **$1**：/;' "$file"
     for r in ${renames[@]+"${renames[@]}"}; do
-      sed -i '' "s/${r//./\\.}/${r%.org}.md/g" "$file"
+      edit_file "s/${r//./\\.}/${r%.org}.md/g" "$file"
     done
     if [ "$preserve_crlf" = "1" ]; then
       perl -0777 -pi -e 's/(?<!\r)\n/\r\n/g' "$file"
@@ -458,12 +363,12 @@ mdize_skill() {
       continue
     fi
     for r in ${renames[@]+"${renames[@]}"}; do
-      sed -i '' "s/${r//./\\.}/${r%.org}.md/g" "$file"
+      edit_file "s/${r//./\\.}/${r%.org}.md/g" "$file"
     done
     # Eval prompts are executable output contracts. Convert only phrases that
     # require an Org deliverable; mentions of Org as accepted input stay intact.
     if [[ "$file" == */evals/*.json ]]; then
-      sed -i '' \
+      edit_file \
         -e 's/把 Org 与 coverage/把 Markdown 与 coverage/g' \
         -e 's/保存 Org 与 coverage/保存 Markdown 与 coverage/g' \
         -e 's/保存同一 Org 与 paper-map/保存同一 Markdown 与 paper-map/g' \
@@ -476,13 +381,13 @@ mdize_skill() {
     fi
     # Runtime-facing usage and validation messages must describe the generated
     # branch contract while explicit Org compatibility fixtures remain intact.
-    sed -i '' \
+    edit_file \
       -e 's/最多保留一个 Org example 图块/最多保留一个 Markdown 围栏图块/g' \
       -e 's/<note\.org>/<note.md>/g' \
       "$file"
     # A stdin default controls which parser the validator selects. On the md
     # branch it must default to Markdown while explicit Org fixtures remain.
-    sed -E -i '' 's/(stdin__[a-z0-9-]+)\.org/\1.md/g' "$file"
+    edit_file -E 's/(stdin__[a-z0-9-]+)\.org/\1.md/g' "$file"
   done
 }
 
@@ -549,182 +454,68 @@ sync_skill() {
   fi
 }
 
-# Push one branch with given commit message prefix.
-push_branch() {
-  local branch="$1"
-  local mdize="$2"   # 0|1
-  local prefix="$3"  # "feat" or "feat(md)"
 
-  log "=== Branch: $branch ==="
-  cd "$SKILLS_REPO"
-  git checkout "$branch" 2>&1 | head -1 || true
-  # Verify checkout actually succeeded — `git checkout` exits non-zero when
-  # uncommitted changes block the switch, but `| head -1 || true` swallows it.
-  # Without this guard, subsequent reset/sync/commit/push run on the WRONG branch
-  # (the one we started on), silently corrupting both branches. Found 2026-05-18.
-  local current_branch
-  current_branch=$(git rev-parse --abbrev-ref HEAD)
-  if [ "$current_branch" != "$branch" ]; then
-    err "checkout $branch failed (still on $current_branch). Commit or stash uncommitted changes first, then retry."
-    exit 1
-  fi
-  git pull --rebase --quiet || {
-    warn "pull --rebase failed on $branch — trying reset --hard origin/$branch"
-    git rebase --abort 2>/dev/null || true
-    git fetch origin "$branch" --quiet
-    git reset --hard "origin/$branch"
-  }
-
-  local skills
-  if [ "$FORCE" = "1" ]; then
-    skills=$(list_all_local)
-  else
-    skills=$(detect_updates)
-  fi
-
-  if [ -z "$skills" ]; then
-    log "  no changes for $branch"
-    return 0
-  fi
-
-  for name in $skills; do
-    log "  syncing $name$([ "$mdize" = "1" ] && echo " (mdize)")"
-    [ "$DRY_RUN" = "1" ] && continue
-    sync_skill "$name" "$mdize"
-  done
-
-  if [ "$DRY_RUN" = "1" ]; then
-    log "  [dry-run] skipping bump/commit/push"
-    return 0
-  fi
-
-  if [ "$mdize" = "1" ]; then
-    for name in $skills; do
-      audit_md_skill "$SKILLS_REPO/skills/$name"
-    done
-    ok "markdown residual audit passed"
-  fi
-
-  if [ -z "$(git status --porcelain)" ]; then
-    log "  no actual file changes after rsync — skipping commit"
-    return 0
-  fi
-
-  # Commit message lists skills that ACTUALLY changed, not the detect list.
-  # On the md branch detect_updates() flags every skill (org source always differs
-  # from the markdown-ized repo); the real git delta below — read before the version
-  # bump, scoped to skills/ — is the truth. Falls back to the detect list only if
-  # nothing under skills/ shows a change.
-  local skill_list
-  skill_list=$(git status --porcelain -- skills/ \
-    | cut -c4- \
-    | sed -E 's/^.* -> //; s/^"//; s/"$//' \
-    | sed -nE 's#^skills/([^/]+)/.*#\1#p' \
-    | sort -u | tr '\n' ' ' | sed 's/ *$//')
-  [ -z "$skill_list" ] && skill_list=$(echo "$skills" | tr '\n' ' ' | sed 's/ *$//')
-
-  local new_ver
-  new_ver=$(bump_version)
-  git add skills/ .claude-plugin/
-  git commit -m "${prefix}: sync ljg-* skills [$skill_list] (v$new_ver)" --quiet
-  git push origin "$branch" --quiet
-  ok "$branch @ v$new_ver pushed"
-}
-
-# === README consistency check ===
-# Hard gate: README must mention all skills before push.
-# A skill present locally but missing in README likely means README hasn't been
-# updated to reflect the new skill. Default = exit 1; bypass with --skip-readme-check.
-check_readme() {
-  local readme_master="$SKILLS_REPO/README.md"
-  if [ ! -f "$readme_master" ]; then
-    warn "README.md not found at $readme_master (skipping check)"
-    return 0
-  fi
-
-  local local_skills readme_skills missing
-  local_skills=$(list_all_local | sort -u)
-  # Extract every ljg-xxx mention from README, dedupe
-  readme_skills=$(grep -oE 'ljg-[a-z][a-z0-9-]*' "$readme_master" | sort -u)
-  # Skills present locally but absent in README
-  missing=$(comm -23 <(echo "$local_skills") <(echo "$readme_skills"))
-
-  if [ -z "$missing" ]; then
-    ok "README mentions all local ljg-* skills"
-    return 0
-  fi
-
-  warn "README is missing these skills:"
-  echo "$missing" | sed 's/^/    - /'
-  echo ""
-  warn "Each push is a chance to refresh README. Ask yourself:"
-  echo "    - 新增 skill 了吗？ → README 的 skill 清单 / 安装命令需要加一行"
-  echo "    - 删了 skill 吗？ → README 对应行要删"
-  echo "    - skill 描述大改了吗？ → README 的简介可能要同步"
-  echo ""
-  if [ "$SKIP_README_CHECK" = "1" ]; then
-    warn "--skip-readme-check passed: ignoring above and continuing."
-    return 0
-  fi
-  err "Aborting push. Update README first, or pass --skip-readme-check."
-  exit 1
-}
-
-# Keep the working repo on the source branch after every successful push.
-return_to_master() {
-  cd "$SKILLS_REPO" || return 0
-  local current_branch
-  current_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
-  if [ "$current_branch" = "master" ]; then
-    return 0
-  fi
-  if git checkout master >/dev/null 2>&1; then
-    ok "repo left on master"
-  else
-    warn "could not switch back to master; check uncommitted changes in $SKILLS_REPO"
-  fi
-}
-
-# === Main ===
-
-# Tests source this file to exercise the real conversion functions in an
-# isolated tree. Normal CLI execution leaves this unset and follows the release.
-if [ "${LJG_PUSH_LIBRARY_ONLY:-0}" = "1" ]; then
+if [ "${LJG_PUSH_LIBRARY_ONLY:-0}" = 1 ]; then
   return 0 2>/dev/null || exit 0
 fi
 
-setup_repo
+fail() { err "$*"; exit 1; }
+[ "$PUBLISH$PREVIEW" != 11 ] || fail "Preview and publication are mutually exclusive"
+[ -n "$REPO_URL" ] && [ -n "$BRANCH" ] && [ -d "$SKILLS_LOCAL" ] && [ -d "$SKILLS_REPO" ] ||
+  fail "Set LJG_REPO, LJG_SOURCE, LJG_ORIGIN and LJG_BRANCH first"
+[ "${#SELECTED[@]}" -gt 0 ] || fail "Specify each approved skill name"
+SKILLS_LOCAL=$(cd "$SKILLS_LOCAL" && pwd -P)
+SKILLS_REPO=$(cd "$SKILLS_REPO" && pwd -P)
 cd "$SKILLS_REPO"
+case "$SKILLS_REPO/" in "$SKILLS_LOCAL/"*) fail "Nested source" ;; esac
+case "$SKILLS_LOCAL/" in "$SKILLS_REPO/"*) fail "Nested destination" ;; esac
+[ -e .git ] && [ -d skills ] && [ ! -L skills ] || fail "Expected a skills/ repository"
+git check-ref-format --branch "$BRANCH" >/dev/null
+[ "$(git symbolic-ref --short HEAD)" = "$BRANCH" ] || fail "Select the confirmed branch manually"
+[ "$(git remote get-url origin)" = "$REPO_URL" ] || fail "Unexpected origin"
+[ "$(git remote get-url --push --all origin)" = "$REPO_URL" ] || fail "Unexpected push target(s)"
+status=$(git --no-optional-locks status --porcelain --untracked-files=all)
+[ -z "$status" ] || fail "Dirty tree or staged changes, stopped"
+log "Branch $BRANCH (Markdown conversion: $CONVERT)"
+paths=()
+for name in "${SELECTED[@]}"; do
+  [[ "$name" =~ ^ljg-[a-z0-9-]+$ ]] || fail "Invalid skill name"
+  src="$SKILLS_LOCAL/$name"
+  dst="skills/$name"
+  [ -f "$src/SKILL.md" ] && [ ! -L "$src" ] && [ ! -L "$dst" ] || fail "Invalid skill path"
+  links=$(find "$src" -type l -print -quit)
+  [ -z "$links" ] || fail "Review symlinks before publishing"
+  ignored=$(git --no-optional-locks status --porcelain --ignored -- "$dst")
+  [ -z "$ignored" ] || fail "Unreviewed files under $dst"
+  grep -Fwq "$name" README.md || fail "Missing README entry for $name"
+  paths+=("$dst")
+  log "$name (source mirror before any Markdown conversion)"
+  rsync_skill_tree "$src" "$SKILLS_REPO/$dst" --dry-run --itemize-changes
+done
 
-# README consistency gate (always runs; --skip-readme-check or --dry-run downgrade to warning)
-log "Checking README consistency..."
-check_readme
-
-log "Detecting updates..."
-UPDATED=$(detect_updates)
-if [ "$FORCE" = "1" ]; then
-  log "  --force: will sync all local ljg-* skills"
-elif [ -z "$UPDATED" ]; then
-  log "  No diff vs current branch — md branch may still need attention."
+if [ "$PUBLISH" = 0 ]; then
+  log "[dry-run] Local comparison only. No branch changes, fetch, commit or push."
+  exit 0
 fi
 
-if [ "$DRY_RUN" = "1" ]; then
-  log "[dry-run] Would sync these skills:"
-  if [ "$FORCE" = "1" ]; then
-    list_all_local | sed 's/^/  - /'
-  elif [ -n "$UPDATED" ]; then
-    echo "$UPDATED" | sed 's/^/  - /'
-  else
-    log "  (none on current branch)"
-  fi
-fi
-
-# Always run both branches — each branch does its own detect + early-skip.
-# Don't exit early on "no master diff" because md branch may still have changes
-# (mdize transformations create per-branch divergence from the org-style local).
-push_branch master 0 "feat"
-push_branch md     1 "feat(md)"
-return_to_master
-
-log ""
-log "Done."
+# An unexpected local commit should not hitch a ride on this publication.
+remote=$(git ls-remote --exit-code origin "refs/heads/$BRANCH")
+head=$(git rev-parse --verify HEAD)
+[ "${remote%%[[:space:]]*}" = "$head" ] || fail "Remote and local heads differ. Resolve separately."
+[ -d .claude-plugin ] && [ ! -L .claude-plugin ] || fail "Missing plugin directory"
+for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json; do
+  [ -f "$f" ] && [ ! -L "$f" ] || fail "Missing or linked version file"
+  paths+=("$f")
+done
+for name in "${SELECTED[@]}"; do
+  sync_skill "$name" "$CONVERT"
+  if [ "$CONVERT" = 1 ]; then audit_md_skill "skills/$name"; fi
+done
+changes=$(git status --porcelain -- "${paths[@]}")
+[ -n "$changes" ] || { log "No changes"; exit 0; }
+version=$(bump_version)
+git add -- "${paths[@]}"
+git diff --cached --check
+git commit --only -m "sync ${SELECTED[*]} (v$version)" -- "${paths[@]}"
+git push origin "HEAD:refs/heads/$BRANCH"
+ok "Pushed $BRANCH"

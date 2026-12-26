@@ -1,7 +1,6 @@
 ---
 name: baoyu-post-to-weibo
 description: Posts content to Weibo (微博). Supports regular posts with text, images, and videos, and headline articles (头条文章) with Markdown input via Chrome CDP. Use when user asks to "post to Weibo", "发微博", "发布微博", "publish to Weibo", "share on Weibo", "写微博", or "微博头条文章".
-version: 1.117.3
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-post-to-weibo
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.117.3
 ---
 
 # Post to Weibo
@@ -90,14 +90,14 @@ ${BUN_X} {baseDir}/scripts/weibo-article.ts article.md --cover ./cover.jpg
 |-----------|-------------|
 | `<markdown>` | Markdown file (positional) |
 | `--cover <path>` | Cover image |
-| `--title <text>` | Override title (max 32 chars, truncated if longer) |
+| `--title <text>` | Override title (max 32 chars, longer titles stop for review) |
 | `--summary <text>` | Override summary (max 44 chars, auto-regenerated if longer) |
 | `--profile <dir>` | Custom Chrome profile |
 
 **Frontmatter**: `title`, `summary`, `cover_image` supported in YAML front matter.
 
 **Character Limits**:
-- Title: 32 characters max (truncated with warning if longer)
+- Title: 32 characters max (suggest a shorter title and stop before browser entry if longer)
 - Summary/导语: 44 characters max (auto-regenerated from content if longer)
 
 **Markdown-to-HTML**: Do NOT pass any `--theme` parameter when converting markdown to HTML. Use the default theme (no theme argument).

@@ -39,19 +39,11 @@ export async function publishArticle(options: ArticleOptions): Promise<void> {
     coverImage: options.coverImage,
   });
 
-  let title = parsed.title;
+  const title = parsed.title;
   if (title.length > TITLE_MAX_LENGTH) {
-    console.warn(`[weibo-article] Title exceeds ${TITLE_MAX_LENGTH} chars (${title.length}), truncating at word boundary...`);
-    const truncated = title.slice(0, TITLE_MAX_LENGTH);
-    const breakChars = ['：', '，', '、', '。', ' ', '—', '→', '｜', '|', '-'];
-    let lastBreak = -1;
-    for (const ch of breakChars) {
-      const idx = truncated.lastIndexOf(ch);
-      if (idx > lastBreak) lastBreak = idx;
-    }
-    title = lastBreak > TITLE_MAX_LENGTH * 0.4
-      ? truncated.slice(0, lastBreak).replace(/[\s→—\-|｜：，]+$/, '')
-      : truncated;
+    const suggestion = title.slice(0, TITLE_MAX_LENGTH).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+    throw new Error("Title exceeds " + TITLE_MAX_LENGTH + " characters. Original preserved. " +
+      "Review this suggestion and pass your approved wording with --title: " + suggestion);
   }
 
   let summary = options.summary || parsed.summary || '';

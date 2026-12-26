@@ -449,3 +449,20 @@ describe("version 3 review regressions", () => {
     expect(validate(validNote, filename, populated).errors).toEqual([]);
   });
 });
+
+describe("portable paper source paths", () => {
+  for (const location of ["/tmp/文 献.pdf", "F:/资料/文 献.pdf", "F:\\资料\\文 献.pdf",
+                          "\\\\server\\papers\\文 献.pdf"]) {
+    test("accepts " + location, () => {
+      const note = validNote.replace("https://arxiv.org/abs/2608.14036", location);
+      const map = currentMap.replace("https://arxiv.org/abs/2608.14036", location);
+      expect(validate(note, filename, map).errors).toEqual([]);
+      expect(validate(note, filename, currentMap).ok).toBe(false);
+    });
+  }
+  test("rejects a drive-relative path", () => {
+    const note = validNote.replace("https://arxiv.org/abs/2608.14036", "F:paper.pdf");
+    const map = currentMap.replace("https://arxiv.org/abs/2608.14036", "F:paper.pdf");
+    expect(validate(note, filename, map).ok).toBe(false);
+  });
+});

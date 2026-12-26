@@ -98,10 +98,10 @@
 
 ## 验收合同
 
-保存后运行：
+从当前技能目录运行，笔记参数使用实际绝对路径。
 
 ```bash
-bun ~/.agents/skills/ljg-is/Tools/ValidateNote.ts "<Org 文件路径>"
+bun Tools/ValidateNote.ts "<Org 文件路径>"
 ```
 
 验证器通过后仍要全文读回。机械检查只能确认理解骨架存在，不能证明中文已经自然。读回时做四次测试：

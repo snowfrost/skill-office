@@ -9,94 +9,78 @@ Markdown to PDF 转换器 - 苹果设计风格
 """
 
 import argparse
-import markdown2
-from weasyprint import HTML, CSS
+import markdown
+from markdown.treeprocessors import Treeprocessor
+from html import escape
 import re
 import os
 from pathlib import Path
 
-def extract_metadata(md_content):
-    """提取文档元数据"""
-    metadata = {
-        'title': None,
-        'subtitle': None,
-        'author': None,
-        'date': None,
-        'created_for': None,  # 为谁创建
-        'based_on': None,     # 基于
-    }
+def blank_metadata():
+    return {"title": None, "subtitle": None, "author": None, "date": None, "created_for": None, "based_on": None}
 
-    # 尝试提取第一个 h1 作为标题
-    h1_match = re.search(r'^# (.+)$', md_content, re.MULTILINE)
-    if h1_match:
-        metadata['title'] = h1_match.group(1).strip()
 
-    # 提取 **字段**: 值 格式的元数据
-    # 创建者
-    creator_match = re.search(r'\*\*创建者\*\*:\s*(.+?)$', md_content, re.MULTILINE)
-    if creator_match:
-        metadata['author'] = creator_match.group(1).strip()
-
-    # 为谁创建
-    for_match = re.search(r'\*\*为谁创建\*\*:\s*(.+?)$', md_content, re.MULTILINE)
-    if for_match:
-        # 提取链接文本和URL
-        link_match = re.search(r'\[(.+?)\]\((.+?)\)', for_match.group(1))
-        if link_match:
-            metadata['created_for'] = link_match.group(1)
-            metadata['created_for_url'] = link_match.group(2)
-        else:
-            metadata['created_for'] = for_match.group(1).strip()
-
-    # 基于
-    based_match = re.search(r'\*\*基于\*\*:\s*(.+?)$', md_content, re.MULTILINE)
-    if based_match:
-        metadata['based_on'] = based_match.group(1).strip()
-
-    # 最后更新
-    date_match = re.search(r'\*\*最后更新\*\*:\s*(.+?)$', md_content, re.MULTILINE)
-    if date_match:
-        metadata['date'] = date_match.group(1).strip()
-
-    return metadata
-
-def extract_toc_structure(md_content):
-    """提取带序号的章节目录"""
-    lines = md_content.split('\n')
+def parse_document(md_content):
+    """Use the same parsed headings for chapter anchors and displayed labels."""
+    parser = markdown.Markdown(extensions=["fenced_code", "tables", "nl2br", "sane_lists"])
+    metadata = blank_metadata()
     toc = []
 
-    for line in lines:
-        # 主章节：## 1. 标题
-        match_h2 = re.match(r'^## (\d+)\.\s+(.+)$', line)
-        if match_h2:
-            num = match_h2.group(1)
-            title = match_h2.group(2).strip()
-            # 移除 emoji
-            title = re.sub(r'[\U0001F300-\U0001F9FF]', '', title).strip()
-            toc.append({
-                'level': 2,
-                'number': num,
-                'title': title,
-                'id': f"{num}-{title}".replace(' ', '-').replace(':', '').lower()
-            })
+    class Headings(Treeprocessor):
+        def run(self, root):
+            taken = {e.get("id") for e in root.iter() if e.get("id")}
+            front = True
+            for el in list(root):
+                text = "".join(el.itertext()).strip()
+                if el.tag == "h1" and not metadata["title"]:
+                    metadata["title"] = text
+                    root.remove(el)
+                    continue
+                if front and el.tag == "p" and el.find("strong") is not None:
+                    # Accept only whole blocks of cover metadata.
+                    data = "".join(el.itertext()).strip().splitlines()
+                    fields = {"创建者": "author", "最后更新": "date", "为谁创建": "created_for", "基于": "based_on"}
+                    matches = [re.fullmatch(r"(创建者|最后更新|为谁创建|基于)[:：]\s*(.+)", line.strip()) for line in data]
+                    if matches and all(matches):
+                        for m in matches:
+                            metadata[fields[m[1]]] = m[2]
+                        root.remove(el)
+                        continue
+                front = False
+                if el.tag not in ("h2", "h3"):
+                    continue
+                pattern = r"^(\d+)\.\s+(.+)" if el.tag == "h2" else r"^(\d+\.\d+)\s+(.+)"
+                match = re.match(pattern, text)
+                if not match:
+                    continue
+                number, label = match.groups()
+                anchor = f"chapter-{len(toc) + 1}"
+                while anchor in taken:
+                    anchor += "-section"
+                taken.add(anchor)
+                el.set("id", anchor)
+                if el.tag == "h2":
+                    el.set("class", "chapter-heading")
+                toc.append(dict(level=int(el.tag[1]), number=number, id=anchor,
+                                title=escape(label if len(label) <= 50 else label[:47] + "...")))
+            for tag, css in [("table", "content-table"), ("pre", "code-block"), ("blockquote", "quote-block")]:
+                for el in root.iter(tag):
+                    el.set("class", css)
 
-        # 子章节：### 1.1 标题
-        match_h3 = re.match(r'^### (\d+\.\d+)\s+(.+)$', line)
-        if match_h3:
-            num = match_h3.group(1)
-            title = match_h3.group(2).strip()
-            title = re.sub(r'[\U0001F300-\U0001F9FF]', '', title).strip()
-            # 截断过长标题
-            if len(title) > 50:
-                title = title[:47] + '...'
-            toc.append({
-                'level': 3,
-                'number': num,
-                'title': title,
-                'id': f"{num}-{title}".replace(' ', '-').replace(':', '').replace('.', '-').lower()
-            })
+    parser.treeprocessors.register(Headings(parser), "chapters", 5)
+    content = parser.convert(md_content)
+    if any(content.count('id="' + item["id"] + '"') != 1 for item in toc):
+        raise ValueError("目录锚点重复或缺失")
+    metadata["title"] = metadata["title"] or "文档"
+    return metadata, toc, content
 
-    return toc
+
+def extract_metadata(md_content):
+    return parse_document(md_content)[0]
+
+
+def extract_toc_structure(md_content):
+    return parse_document(md_content)[1]
 
 def generate_toc_html(toc_items):
     """生成目录 HTML"""
@@ -181,65 +165,8 @@ def create_cover_and_toc(metadata, toc_html):
     """
 
 def process_markdown(md_content):
-    """处理 Markdown 内容"""
+    return parse_document(md_content)[2]
 
-    # 移除第一个 h1（已用于封面）
-    md_content = re.sub(r'^# .+?\n', '', md_content, count=1, flags=re.MULTILINE)
-
-    # 移除开头的元数据行（**字段**: 值 格式）
-    # 这些信息已经提取到封面，不需要在正文中重复显示
-    metadata_patterns = [
-        r'^\*\*创建者\*\*:.+?$',
-        r'^\*\*为谁创建\*\*:.+?$',
-        r'^\*\*基于\*\*:.+?$',
-        r'^\*\*最后更新\*\*:.+?$',
-        r'^\*\*适用场景\*\*:.+?$',
-    ]
-    for pattern in metadata_patterns:
-        md_content = re.sub(pattern, '', md_content, flags=re.MULTILINE)
-
-    # 移除 emoji
-    md_content = re.sub(r'[\U0001F300-\U0001F9FF]', '', md_content)
-
-    # 处理 h2 主章节 - 添加 ID 和分页
-    def add_h2_id(match):
-        num = match.group(1)
-        title = match.group(2).strip()
-        id_str = f"{num}-{title}".replace(' ', '-').replace(':', '').lower()
-        full_title = f"{num}. {title}"
-        return f'\n<div class="chapter-break"></div>\n\n<h2 id="{id_str}">{full_title}</h2>\n'
-
-    md_content = re.sub(r'\n## (\d+)\.\s+(.+?)\n', add_h2_id, md_content)
-
-    # 处理 h3 子章节 - 添加 ID
-    def add_h3_id(match):
-        num = match.group(1)
-        title = match.group(2).strip()
-        id_str = f"{num}-{title}".replace(' ', '-').replace(':', '').replace('.', '-').lower()
-        full_title = f"{num} {title}"
-        return f'\n<h3 id="{id_str}">{full_title}</h3>\n'
-
-    md_content = re.sub(r'\n### (\d+\.\d+)\s+(.+?)\n', add_h3_id, md_content)
-
-    # 转换 Markdown
-    extras = [
-        'fenced-code-blocks',
-        'tables',
-        'break-on-newline',
-        'code-friendly',
-        'cuddled-lists',
-        'strike',
-        'task_list',
-    ]
-
-    html = markdown2.markdown(md_content, extras=extras)
-
-    # 修复渲染
-    html = re.sub(r'<table>', r'<table class="content-table">', html)
-    html = re.sub(r'<pre><code', r'<pre class="code-block"><code', html)
-    html = re.sub(r'<blockquote>', r'<blockquote class="quote-block">', html)
-
-    return html
 
 def get_apple_css():
     """获取苹果设计风格 CSS"""
@@ -362,7 +289,6 @@ def get_apple_css():
     .toc-page {
         padding: 60px 50px;
         page-break-after: always;
-        min-height: 100vh;
     }
 
     .toc-header {
@@ -426,9 +352,8 @@ def get_apple_css():
     }
 
     /* 标题 */
-    .chapter-break {
+    .chapter-heading:not(:first-child) {
         page-break-before: always;
-        height: 0;
     }
 
     h2 {
@@ -588,7 +513,7 @@ def warn_missing_images(html, base_dir):
     from urllib.parse import unquote, urlparse
 
     missing = []
-    # 单引号和双引号都要收：markdown2 会把手写的 <img src='...'> 原样透传，
+    # 单引号和双引号都要收：渲染器会把手写的 <img src='...'> 原样透传，
     # 只认双引号会漏掉它们——漏报比误报更糟，那正是这个函数要消灭的静默。
     for src_raw in re.findall(r'<img[^>]+\bsrc=(?:"([^"]*)"|\'([^\']*)\')', html):
         src = src_raw[0] or src_raw[1]
@@ -611,7 +536,7 @@ def warn_missing_images(html, base_dir):
 
 
 def convert_markdown_to_pdf(input_file, output_file=None, title=None, author=None,
-                            subtitle=None):
+                            subtitle=None, html_only=False):
     """主转换函数"""
 
     # 读取输入文件
@@ -621,7 +546,7 @@ def convert_markdown_to_pdf(input_file, output_file=None, title=None, author=Non
 
     # 提取元数据
     print("📑 提取元数据...")
-    metadata = extract_metadata(md_content)
+    metadata, toc_structure, html_content = parse_document(md_content)
 
     # 命令行参数覆盖
     if title:
@@ -633,16 +558,14 @@ def convert_markdown_to_pdf(input_file, output_file=None, title=None, author=Non
 
     # 提取目录
     print("📂 提取目录结构...")
-    toc_structure = extract_toc_structure(md_content)
+    metadata = {k: escape(v) if v else v for k, v in metadata.items()}
     print(f"   ✓ 找到 {len([t for t in toc_structure if t['level'] == 2])} 个主章节")
     print(f"   ✓ 找到 {len([t for t in toc_structure if t['level'] == 3])} 个子章节")
 
     # 生成目录 HTML
     toc_html = generate_toc_html(toc_structure)
 
-    # 处理 Markdown
-    print("🎨 处理 Markdown 内容...")
-    html_content = process_markdown(md_content)
+
 
     # 生成完整 HTML
     print("📄 生成 HTML...")
@@ -674,6 +597,18 @@ def convert_markdown_to_pdf(input_file, output_file=None, title=None, author=Non
     base_url = source_path.as_uri()
     warn_missing_images(full_html, source_path.parent)
 
+    if html_only:
+        target = Path(output_file).with_suffix(".html")
+        # Resolve images without changing fragment links in the table of contents.
+        from urllib.parse import urljoin
+        full_html = re.sub(r'(<img\b[^>]*\bsrc=")([^"]+)', lambda m: m[1] + urljoin(base_url, m[2]), full_html)
+        target.write_text(full_html.replace("</head>", "<style>" + get_apple_css() + "</style></head>"), encoding="utf8")
+        print("已生成 HTML", target)
+        return
+    try:
+        from weasyprint import HTML, CSS
+    except (ImportError, OSError) as exc:
+        raise RuntimeError("缺少 WeasyPrint 或原生 Pango/GObject，使用 --html-only 导出网页。") from exc
     css = CSS(string=get_apple_css())
     HTML(string=full_html, base_url=base_url).write_pdf(output_file, stylesheets=[css])
 
@@ -692,7 +627,7 @@ def main():
     parser.add_argument('--title', help='自定义文档标题')
     parser.add_argument('--subtitle', help='自定义副标题')
     parser.add_argument('--author', help='自定义作者')
-
+    parser.add_argument("--html-only", action="store_true", help="只导出 HTML，不加载 PDF 原生库")
     args = parser.parse_args()
 
     try:
@@ -701,13 +636,10 @@ def main():
             args.output,
             args.title,
             args.author,
-            args.subtitle
+            args.subtitle, args.html_only
         )
     except Exception as e:
         print(f"❌ 转换失败: {e}")
-        import traceback
-        traceback.print_exc()
-        return 1
 
     return 0
 

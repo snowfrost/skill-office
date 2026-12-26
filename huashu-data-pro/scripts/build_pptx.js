@@ -16,7 +16,7 @@
  *               例：0:bar:chart_data.json
  *
  * 依赖安装（自动检测，缺失时提示）：
- *   npm install pptxgenjs playwright sharp
+ *   npm install pptxgenjs playwright sharp jszip
  *
  * HTML 文件规范：
  *   - body 尺寸必须是 width: 720pt; height: 405pt（16:9）
@@ -32,7 +32,7 @@ const fs = require('fs');
 // 检查依赖
 function checkDependencies() {
   const missing = [];
-  for (const dep of ['pptxgenjs', 'playwright', 'sharp']) {
+  for (const dep of ['pptxgenjs', 'playwright', 'sharp', 'jszip']) {
     try {
       require.resolve(dep);
     } catch {
@@ -79,11 +79,12 @@ function parseArgs() {
         break;
       case '--chart':
         // 格式: slideIndex:chartType:dataFile
-        const parts = args[++i].split(':');
+        const parts = /^(\d+):(bar|col|line|pie|scatter|doughnut):(.+)$/.exec(args[++i]);
+        if (!parts) throw new Error('无效的 --chart 参数');
         config.charts.push({
-          slideIndex: parseInt(parts[0]),
-          chartType: parts[1],
-          dataFile: parts[2]
+          slideIndex: Number(parts[1]),
+          chartType: parts[2],
+          dataFile: parts[3]
         });
         break;
       case '--help':
@@ -161,27 +162,24 @@ async function build() {
     const { slideIndex, chartType, dataFile } = chartConfig;
 
     if (slideIndex >= slideResults.length) {
-      console.error(`图表配置错误: 幻灯片 ${slideIndex} 不存在（共 ${slideResults.length} 页）`);
-      continue;
+      throw new Error("幻灯片不存在 " + slideIndex);
     }
 
     const { slide, placeholders } = slideResults[slideIndex];
     if (placeholders.length === 0) {
-      console.error(`幻灯片 ${slideIndex} 没有 placeholder 区域`);
-      continue;
+      throw new Error("没有可用的图表占位区 " + slideIndex);
     }
 
     const dataPath = path.isAbsolute(dataFile) ? dataFile : path.join(process.cwd(), dataFile);
     if (!fs.existsSync(dataPath)) {
-      console.error(`图表数据文件不存在: ${dataPath}`);
-      continue;
+      throw new Error("图表数据文件不存在 " + dataPath);
     }
 
     const chartData = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
     const type = getChartType(pptx, chartType);
 
-    // 使用第一个 placeholder 的位置
-    const pos = placeholders[0];
+    if (!Array.isArray(chartData.series) || !chartData.series.length) throw new Error('图表数据缺少 series');
+    const pos = placeholders.shift();
     const chartOptions = {
       x: pos.x,
       y: pos.y,
@@ -219,7 +217,11 @@ async function build() {
 
   // 输出文件
   const outputPath = path.isAbsolute(config.output) ? config.output : path.join(process.cwd(), config.output);
-  await pptx.writeFile({ fileName: outputPath });
+  const bytes = await pptx.write({outputType: 'nodebuffer'});
+  const zip = await require('jszip').loadAsync(bytes);
+  const count = zip.file(/^ppt\/charts\/chart\d+\.xml$/).length;
+  if (count !== config.charts.length) throw new Error('PPTX 中实际图表数量不符');
+  fs.writeFileSync(outputPath, bytes);
   console.log(`\n✅ 已生成: ${outputPath}`);
 }
 

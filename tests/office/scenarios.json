@@ -1,0 +1,191 @@
+{
+  "huashu-article-edit/SKILL.md": {
+    "input": "只改第二段错别字",
+    "expected": "明确范围时直接轻改，保留原声并遵守保存范围。",
+    "markers": [
+      "局部轻改直接执行",
+      "保留原作者"
+    ]
+  },
+  "huashu-article-to-x/SKILL.md": {
+    "input": "把长文改成 X 串帖",
+    "expected": "限定 X 场景，按账户条件拆条，逐条核算最终文本。",
+    "markers": [
+      "仅处理明确指定 X",
+      "编号串帖",
+      "平台复核"
+    ]
+  },
+  "huashu-design/SKILL.md": {
+    "input": "只评审现有稿，不能并行",
+    "expected": "区分评审和制作，按实际能力串行出样，成功后才报告。",
+    "markers": [
+      "仅要求评审",
+      "串行制作",
+      "未预览"
+    ]
+  },
+  "huashu-info-search/SKILL.md": {
+    "input": "比较旧标准和当前价格",
+    "expected": "按问题匹配一手来源，记录日期和冲突，保留仍有效的旧材料。",
+    "markers": [
+      "官方文档、定价页",
+      "核查日期"
+    ]
+  },
+  "huashu-prompt-save/SKILL.md": {
+    "input": "同名新内容写入索引失败",
+    "expected": "使用项目目录，脱敏后独占创建新编号，允许回扫修复。",
+    "markers": [
+      "独占创建",
+      "先脱敏",
+      "索引待修"
+    ]
+  },
+  "huashu-proofreading/SKILL.md": {
+    "input": "未提供亲历材料和检测结果",
+    "expected": "不强加个人经历或他人风格，取消检测比例门槛。",
+    "markers": [
+      "没有授权经历就略过",
+      "未实际检测"
+    ]
+  },
+  "huashu-research/SKILL.md": {
+    "input": "同主题调研续作",
+    "expected": "复用已有小结，按网址和版本去重后追加，内置来源排序。",
+    "markers": [
+      "最后一轮小结",
+      "按来源 URL",
+      "原始论文"
+    ]
+  },
+  "huashu-script-polish/SKILL.md": {
+    "input": "60 秒视频含 10 秒演示",
+    "expected": "按净口播时间复算，示例 125 至 150 字。",
+    "markers": [
+      "净口播秒数",
+      "125 至 150 字"
+    ]
+  },
+  "huashu-speech-coach/SKILL.md": {
+    "input": "15 秒短录播，无法互动",
+    "expected": "短录播仅评开头、主旨、停顿、可懂度和承诺兑现。",
+    "markers": [
+      "短录播优先",
+      "不适用"
+    ]
+  },
+  "huashu-topic-gen/SKILL.md": {
+    "input": "工具尚未试用，先给选题",
+    "expected": "每案保留证据和假设，未实测用问题型标题。",
+    "markers": [
+      "已有证据",
+      "问题型标题"
+    ]
+  },
+  "huashu-video-check/SKILL.md": {
+    "input": "检查 3、5、6、10 分钟视频",
+    "expected": "按总秒数计算三段并复核，消除重叠区间。",
+    "markers": [
+      "180 | 18 | 126 | 36",
+      "600 | 60 | 420 | 120"
+    ]
+  },
+  "huashu-video-outline/SKILL.md": {
+    "input": "五分钟视频，恰好十万粉丝",
+    "expected": "五段按总时长分配，十万可测试人脸，未知时给两版。",
+    "markers": [
+      "≥ 10万粉",
+      "粉丝数未知",
+      "合计必须等于 T"
+    ]
+  },
+  "khazix-writer/SKILL.md": {
+    "input": "稿件含 JSON 和产品原名",
+    "expected": "把风格替换限定为自写叙述，代码、配置和引用保持原样。",
+    "markers": [
+      "原解析器",
+      "配置、产品名"
+    ]
+  },
+  "leader/SKILL.md": {
+    "input": "调研两套方案，不写代码",
+    "expected": "按任务类型区分验收，探索型要求替代方案和反例。",
+    "markers": [
+      "执行型核对",
+      "可追溯来源、反例"
+    ]
+  },
+  "ljg-book/SKILL.md": {
+    "input": "口头解释这本书，不要保存",
+    "expected": "口头解释仅在上下文跟踪覆盖，不落盘。",
+    "markers": [
+      "仅口头解释",
+      "不复制模板"
+    ]
+  },
+  "ljg-classic/SKILL.md": {
+    "input": "仅安装古文技能，解释文段",
+    "expected": "内置关键表达方法，邻近同伴技能改为可选。",
+    "markers": [
+      "单独安装",
+      "同级"
+    ]
+  },
+  "ljg-constraint/SKILL.md": {
+    "input": "开放已有数据权限能否消除信息差",
+    "expected": "将信息差降为待分类候选，按可变性、解除条件和证据区分。",
+    "markers": [
+      "待定候选",
+      "数据权限"
+    ]
+  },
+  "ljg-invest/SKILL.md": {
+    "input": "只提供公司名称，询问投资金额",
+    "expected": "资料不足时给证据缺口，暂缓判断且不填金额。",
+    "markers": [
+      "暂缓判断",
+      "不填金额"
+    ]
+  },
+  "ljg-is/SKILL.md": {
+    "input": "在 WorkBuddy 独立安装后解释一个概念及用法",
+    "expected": "同步 v5 合同，按当前技能目录定位验证器。",
+    "markers": [
+      "当前技能目录",
+      "ljg-is-v5"
+    ]
+  },
+  "ljg-learn/SKILL.md": {
+    "input": "解释刚发明的新词",
+    "expected": "历史与词源要求可查证，允许省略无依据的公式。",
+    "markers": [
+      "暂无可靠记录",
+      "可计算公式"
+    ]
+  },
+  "ljg-plain/SKILL.md": {
+    "input": "用两句解释这项风险，不要求存档",
+    "expected": "短解释直接回答，无统计依据不用百分比，按需存档。",
+    "markers": [
+      "禁止编造概率",
+      "短解释"
+    ]
+  },
+  "ljg-present/SKILL.md": {
+    "input": "只有隔离浏览器，无 Interceptor",
+    "expected": "允许等效隔离浏览器，保留静态与视觉验收差异。",
+    "markers": [
+      "等效",
+      "尚未浏览器视觉复验"
+    ]
+  },
+  "ljg-qa/SKILL.md": {
+    "input": "短文仅支持两问，未配置通知服务",
+    "expected": "问题数取决于独立关系，通知仅在入口获准后单次发送。",
+    "markers": [
+      "两问收束",
+      "默认仅输出文本"
+    ]
+  }
+}

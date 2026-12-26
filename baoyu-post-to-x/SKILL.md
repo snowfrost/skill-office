@@ -1,7 +1,6 @@
 ---
 name: baoyu-post-to-x
 description: Posts content and articles to X (Twitter). Supports regular posts with images/videos and X Articles (long-form Markdown). In Codex, honor explicit requests for the Codex Chrome plugin/@chrome by using the Chrome Extension workflow; otherwise use Chrome Computer Use when available and fall back to real Chrome CDP scripts only when allowed. Use when user asks to "post to X", "tweet", "publish to Twitter", or "share on X".
-version: 1.58.1
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-post-to-x
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.58.1
 ---
 
 # Post to X (Twitter)
@@ -307,7 +307,7 @@ ${BUN_X} {baseDir}/scripts/x-article.ts article.md --cover ./cover.jpg
 - Remaining `XIMGPH_` placeholders in editor content
 - Expected vs actual image count
 
-If the check fails (warnings in output), alert the user with the specific issues before they publish.
+Any unresolved media, placeholder or preview check blocks submission. Require a fresh publication receipt. If status is unknown, stop and ask the user to verify on X before any retry.
 
 ---
 
@@ -315,13 +315,7 @@ If the check fails (warnings in output), alert the user with the specific issues
 
 ### Chrome debug port not ready
 
-CDP fallback only: if a script fails with `Chrome debug port not ready` or `Unable to connect`, kill existing Chrome CDP instances first, then retry:
-
-```bash
-pkill -f "Chrome.*remote-debugging-port" 2>/dev/null; pkill -f "Chromium.*remote-debugging-port" 2>/dev/null; sleep 2
-```
-
-**Important**: This should be done automatically — when encountering this error, kill Chrome CDP instances and retry the command without asking the user.
+CDP fallback only: check the port and profile used by this run. Close only the process you launched, identified by its recorded PID. Leave pre-existing or unverified browser processes alone. After an uncertain publication result, inspect the account manually before any retry.
 
 ## Notes
 

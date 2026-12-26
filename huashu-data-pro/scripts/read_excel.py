@@ -57,6 +57,24 @@ def read_excel(filepath, sheet_name=None, output_format='markdown', summary_only
         print(f"读取失败: {e}", file=sys.stderr)
         sys.exit(1)
 
+    if output_format == "markdown" and not summary_only:
+        try:
+            import tabulate
+        except ImportError:
+            raise SystemExit("Markdown 表格需要 tabulate，请按 requirements.txt 安装依赖")
+    if output_format == 'json':
+        result = {}
+        for name, df in sheets.items():
+            if summary_only:
+                result[name] = {"rows": len(df), "columns": [
+                    {"name": str(col), "dtype": str(df[col].dtype), "nulls": int(df[col].isna().sum())}
+                    for col in df.columns]}
+            else:
+                frame = df.head(head) if head is not None else df
+                result[name] = json.loads(frame.to_json(orient="records", date_format="iso"))
+        print(json.dumps({"sheets": result}, ensure_ascii=False))
+        return
+
     for name, df in sheets.items():
         print(f"\n{'='*60}")
         print(f"工作表: {name}")
@@ -88,8 +106,7 @@ def read_excel(filepath, sheet_name=None, output_format='markdown', summary_only
             print(f"\n{display_df.to_markdown(index=False)}")
         elif output_format == 'csv':
             print(f"\n{display_df.to_csv(index=False)}")
-        elif output_format == 'json':
-            print(f"\n{display_df.to_json(orient='records', force_ascii=False, indent=2)}")
+
 
         if head and head < len(df):
             print(f"\n... 已显示前 {head} 行，共 {len(df)} 行")

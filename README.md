@@ -6,14 +6,9 @@
 
 ## 安装方式
 
-把本仓库任意技能文件夹复制到 `~/.workbuddy/skills/` 即可（WorkBuddy 会自动发现含 `SKILL.md` 的文件夹）；或整仓复制后按需取用。
+从 75 个顶层技能中按需选择，复制含 SKILL.md 及其依赖的完整目录。WorkBuddy 使用 ~/.workbuddy/skills/，Codex 可使用 ~/.agents/skills/。安装前核对同名目录，已有本地改动先备份。不要把整个集合嵌套成一个技能。human-writing 只安装外层一份。
 
-```bash
-# 整仓复制
-cp -r skill-office/* ~/.workbuddy/skills/
-```
-
----
+版本和兼容信息集中在入口的 metadata 中。读取顶层 version、user_invocable 等扩展字段的第三方工具需要改读 metadata。只想改稿时选写作技能，配图与公开上传分开，生成、上传、发布、更新、推送和文件隔离按用户本次授权分步执行。
 
 ## 一、AI 资讯
 
@@ -29,7 +24,7 @@ cp -r skill-office/* ~/.workbuddy/skills/
 | `baoyu-comic` | 知识漫画创作，支持多种画风与基调，生成原创教育漫画（详细分镜 + 批量生图）；用于「知识漫画」「教育漫画」「传记漫画」「教程漫画」。 |
 | `baoyu-compress-image` | 将图片压缩为 WebP（默认）或 PNG，自动选工具；用于「压缩图片」「转 webp」「减小图片体积」。 |
 | `baoyu-cover-image` | 文章封面图生成，5 维度（类型/配色/渲染/文字/情绪）组合 11 套配色与 7 种渲染风格，支持电影宽幅(2.35:1)/16:9/方形(1:1)；用于「生成封面」「做封面图」。 |
-| `baoyu-danger-gemini-web` | 通过逆向 Gemini Web API 生图/生文，支持文本、按提示词生图、参考图视觉输入、多轮对话；其他技能需生图后端或用户要「用 Gemini 生图/生文」时调用。 |
+| `baoyu-danger-gemini-web` | 用户明确指定并接受非官方接口风险后才使用 Gemini Web，其他任务不自动转入此通道。 |
 | `baoyu-danger-x-to-markdown` | 将 X(Twitter) 推文/文章转为带 YAML 头部的 markdown（逆向 API，需用户同意）；用于「X 转 markdown」「存推文」。 |
 | `baoyu-diagram` | 生成专业深色主题 SVG 图表——架构图、流程图、时序图、结构图、思维导图、时间线等；用户要「画个图」「diagram」「flowchart」或上传内容想可视化时使用。 |
 | `baoyu-electron-extract` | 从任意 Electron 应用（`.asar`）提取资源与 JS，能用 `.js.map` 还原源码或用 Prettier 格式化压缩代码；用于「提取 Electron 源码」「看 asar」。 |
@@ -57,21 +52,21 @@ cp -r skill-office/* ~/.workbuddy/skills/
 
 | 技能 | 功能描述 |
 |------|----------|
-| `huashu-agent-swarm` | 多 Agent 蜂群并行协作，纯 git 自组织，适合大型项目开发；用户提到「蜂群模式」「多 agent」「并行开发」时调用。 |
+| `huashu-agent-swarm` | 用户指定蜂群模式或多代理并行开发时，基于本地 Git 工作树、tmux 和任务清单分工。确认数据范围、费用和轮次后启动。 |
 | `huashu-article-edit` | 标准化文章编辑流程，确保修改范围明确、进度可追踪、变更有记录；用户说「编辑文章」「改一下这篇」时调用。 |
-| `huashu-article-to-x` | 长文精简为 X 平台内容（200–500 字），保留核心观点与个人风格；用户提到「转微博」「发小红书」「缩短文章」时调用。 |
+| `huashu-article-to-x` | 将长文改写为 X 或 Twitter 帖子，默认只交付文案。 |
 | `huashu-data-pro` | 数据分析与办公提效全能助手，覆盖数据处理、分析洞察、报告撰写、PPT 制作、数据可视化端到端；用于「分析数据」「做报告」「Excel」「ROI 复盘」「周报月报」。 |
 | `huashu-design` | 设计哲学顾问，从 20 种风格中推荐 3 个方向并生成视觉 Demo 与 AI 提示词；用户提到「设计风格」「配色方案」「设计评审」时调用。 |
 | `huashu-douyin-script` | 抖音爆款脚本创作：下载视频→Gemini 分析→提炼爆款公式→脚本+分镜→AI 味审校；用于「抖音脚本」「爆款拆解」「带货/种草脚本」。 |
-| `huashu-image-upload` | 文章配图一键生成并上传图床，自动插入 Markdown 链接；用户提到「配图」「上传图片」时调用。 |
+| `huashu-image-upload` | 按要求将指定文章插图发布到核准图床，确认公开范围后再上传。 |
 | `huashu-info-search` | 多渠道搜索新产品新技术，交叉验证后存入知识库；用户提到「搜索资料」「查资料」「了解 XX」时调用。 |
-| `huashu-material-search` | 搜索个人素材库 1800+ 条真实经历与观点，为内容增加人味；用户提到「个人经历」「真实案例」「素材」时调用。 |
+| `huashu-material-search` | 按主题与作者在获准使用的个人素材中检索案例和观点，保留来源和日期。用户要求查找真实经历或文章素材时使用。 |
 | `huashu-md-to-pdf` | Markdown 转专业 PDF 白皮书（苹果设计风格），支持完整语法，自动封面/目录/页眉页脚；用于技术文档、白皮书、教程、报告。 |
 | `huashu-prompt-save` | 自动识别 Prompt 类型并分类保存（技术/内容/教学/产品/通用）；用户提到「保存 prompt」「整理 prompt」时调用。 |
 | `huashu-proofreading` | 三遍审校降低 AI 检测率，让文章更有人味；用户提到「AI 味太重」「自然一些」「审校」时调用。 |
 | `huashu-research` | 结构化网络调研流程，成果增量存文件不因会话截断丢失；用户说「调研」「帮我查一下」「最新信息」时调用。 |
 | `huashu-script-polish` | 视频脚本口语化审校，去书面腔让脚本适合说出来；用户提到「口语化」「脚本审校」时调用。 |
-| `huashu-skill-updater` | 检查并更新已安装的花叔系 skills（huashu-* / nuwa / darwin / seedance 等），安装目录元数据超过 30 天未检查时主动提示；用于「检查 skill 更新」「skill 是不是最新的」。 |
+| `huashu-skill-updater` | 当用户要求检查或更新花叔系技能时盘点本地版本，按明确要求核验可信来源。安装更新需单独授权并备份。 |
 | `huashu-slides` | 从内容到成品 PPTX 的端到端演示文稿制作，含 AI 插画生成与 18 种设计风格；用户提到「做 PPT」「slides」「演示文稿」时调用。 |
 | `huashu-speech-coach` | 演讲与分享教练，基于 MIT Patrick Winston 的 How to Speak 方法论，助准备培训/分享/B 站教程；用户提到「演讲」「培训」「开场结尾」时调用。 |
 | `huashu-topic-gen` | 快速生成 3–4 个选题方向，含标题、大纲与优劣分析；用户提到「选题」「文章方向」时调用。 |
@@ -91,7 +86,7 @@ cp -r skill-office/* ~/.workbuddy/skills/
 | 技能 | 功能描述 |
 |------|----------|
 | `hv-analysis` | 横纵分析法深度研究（卡兹克提出）：纵轴追踪从诞生到当下的完整生命历程，横轴在当下截面与竞品系统对比，交叉产出洞察，最终生成排版精美的 PDF 研究报告；用于「深度研究」「竞品分析」「帮我搞懂 XX」。 |
-| `khazix-skills` | khazix 专用技能集合，帮助 AI Agent 高效完成相关任务。 |
+| `khazix-skills` | 定位 khazix 子技能与工作流，识别已安装入口。 |
 | `khazix-writer` | 数字生命卡兹克（Khazix）的公众号长文写作技能；用户要写稿、续写、按素材产出长文，或丢来 PDF/brief/链接说「帮我写篇文章」时触发。 |
 
 ## 七、任务编排（leader）
@@ -104,18 +99,18 @@ cp -r skill-office/* ~/.workbuddy/skills/
 
 | 技能 | 功能描述 |
 |------|----------|
-| `ljg-blind` | 盲区扫描——读昨天你与 AI 的全部对话，照出暴露的思维盲区，再从微信读书挑一章精准补上，落成分析笔记；用户说「扫盲区」「我昨天想漏了什么」时调用。 |
+| `ljg-blind` | 用户提到扫盲区或复盘指定对话时，基于约定的日期和授权摘录识别思维盲区。选章与笔记保存按需开启。 |
 | `ljg-book` | 拆书：在两条独立轴线上重建整本书（源盲读者复述脉络 + 具体路径中证据修正理解），不让便携论点替代书本身；用户给书名/PDF/摘录说「拆书」时调用。 |
 | `ljg-card` | 内容铸图（铸）：用精确 HTML 排版把文字转 PNG，必要时生成栅格图；四种模具——长读卡/-f 全文卡/-c 漫画/-w 白板；用户说「铸」「做成卡片」「做成海报」时调用。 |
 | `ljg-classic` | 古文逐字注解、组合排版、章节意旨图与全章解读生成器，排成一张可读长 PNG；用于文言文/古诗文/经史子集的逐字注解与彩色夹注。 |
 | `ljg-constraint` | 给一个领域/角色/产品/争论找出真正框住它的几条约束，判明世界/规则/解释（硬/软/自设），看其如何定义身份与框出解空间；用于「找约束」「边界在哪」。 |
-| `ljg-invest` | 投资分析：给一个项目（公司名/BP/创始人对话）写深度投资报告，核心判断「是不是一台秩序创造机器」；用户给会议记录/BP 说「投资分析」时调用。 |
+| `ljg-invest` | 围绕投资项目、公司尽调和融资 BP，按证据与风险写投资研究报告。 |
 | `ljg-is` | 发现目标真正完成的最小变化：压成「谁/什么从 A 到 B」的核心，再化简为可解释变量的最小结构式，跨域迁移检验；用户说「本质是什么」「最小功能」时调用。 |
 | `ljg-learn` | 概念解剖：通过历史/辩证法/现象学/语言学/形式化/存在主义/美学/元哲学 8 个维度拆任何概念，压缩成顿悟；用户说「概念解剖」「explain concept」时调用。 |
 | `ljg-paper` | 论文拆解：在三条独立轴线上重建一篇论文（研究问题与产物、理解改变、机制/核心实验/边界）；用户给 arXiv/PDF/标题说「读论文」时调用。 |
 | `ljg-plain` | 白话解释（白）：把任何内容改写成聪明 12 岁也能懂，结构跟随内容；用户说「说人话」「plain」「grok」时调用。 |
 | `ljg-present` | 极简演讲铸造器（Outline-Faithful）：把 orgmode/markdown 大纲 1:1 铸成单文件离线 HTML，一页一语义动作、六种固定构图角色；用户说「present」「做成演讲」「slides」时调用。 |
-| `ljg-push` | 把 `~/.agents/skills/ljg-*` 更新过的技能同步到 GitHub 仓库 ljg-skills（先推 master 分支 org 风格，再切 md 分支推 markdown 化）；用户说「推送 skills」「/ljg-push」时调用。 |
+| `ljg-push` | 预览或按明确授权同步指定的 ljg-* 技能到用户配置的插件仓库。默认只比较指定分支，切换分支和推送须有明确授权。 |
 | `ljg-qa` | 信息提问机：给文章/论文/书，把核心观点抽成 Q-A 对（问切要害、答有形式化收口）；用户说「问答」「抽取问题」时调用。 |
 | `ljg-rank` | 降秩：给一个领域找出背后真正撑着它的几根独立生成力，十几个现象砍到不可再少、还能逐个生回来才算数；用户说「降秩」「背后靠什么撑着」时调用。 |
 | `ljg-read` | 伴读 Agent：陪用户读任何文本（书/文章/论文/新闻），做翻译、结构注解、深度提问、跨域洞察；用户说「伴读」「read with me」时调用。 |
@@ -132,8 +127,8 @@ cp -r skill-office/* ~/.workbuddy/skills/
 | 技能 | 功能描述 |
 |------|----------|
 | `neat-freak` | 知识/治理收尾：把项目文档、规则文件(CLAUDE.md/AGENTS.md)、授权 agent 记忆、工作区残留与代码运行时实际行为对齐，让下一会话/下一个人从「一个当前答案」起步；开发后整理文档记忆、陈旧冲突的规则、干净交接时触发。 |
-| `release-skills` | 通用发布工作流：自动探测版本文件与 changelog，支持 Node/Python/Rust/Claude Plugin/GitHub Releases/注解标签/历史回填；用户说「发布」「bump version」「release notes」时调用。 |
-| `storage-analyzer` | macOS/Windows 只读存储分析助手：扫描整机磁盘占用，找出空间大户并分 🟢可自动清理/🟡需判断/🔴谨慎清理 三级，生成可折叠、命令可一键复制的交互式 HTML 报告，可起本地服务一键删除；用于「存储分析」「C 盘满了」「清理空间」。 |
+| `release-skills` | 准备版本与变更说明，区分说明、提交、推送和发布授权。 |
+| `storage-analyzer` | Windows 和 macOS 的只读存储分析与静态报告。需要隔离时，仅操作另行授权的单个文件。 |
 
 ---
 
@@ -144,3 +139,7 @@ cp -r skill-office/* ~/.workbuddy/skills/
 _Bundled on 2026-08-23._
 
 _Upstream sync on 2026-09-13: `aihot` (v1.6.0), `baoyu-image-gen` (v2.2.0), `baoyu-url-to-markdown`, `huashu-md-to-pdf`, `ljg-book`, `ljg-card`, `ljg-classic`, `ljg-is`, `ljg-paper`, `ljg-push`, `ljg-writes` updated; added `ljg-teach`, `huashu-skill-updater`._
+
+## 本地验证
+
+[出版、转换和平台预览测试](tests/baoyu/README.md) 与 [办公、检索和权限测试](tests/office/README.md) 使用离线样例。需要的依赖和命令见各自说明。

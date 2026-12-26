@@ -217,16 +217,20 @@ def main():
     parser.add_argument("--margin", type=float, default=0.5, help="Margin in inches")
     parser.add_argument("--template", help="Template .pptx file path")
 
+    parser.add_argument("--skip-missing", action="store_true", help="Skip missing inputs and their titles")
     args = parser.parse_args()
 
-    # Validate images
-    image_paths = []
-    for img in args.images:
-        p = Path(img)
-        if not p.exists():
-            print(f"Warning: Image not found, skipping: {img}", file=sys.stderr)
+    if args.cols <= 0:
+        parser.error("--cols 必须为正数")
+    image_paths, titles = [], []
+    for index, img in enumerate(args.images):
+        if not Path(img).is_file():
+            if not args.skip_missing:
+                parser.error(f"缺少图片 {img}")
+            print(f"已跳过缺失图片 {img}", file=sys.stderr)
             continue
-        image_paths.append(str(p))
+        image_paths.append(img)
+        titles.append(args.titles[index] if args.titles and index < len(args.titles) else "")
 
     if not image_paths:
         print("Error: No valid image files found", file=sys.stderr)
@@ -242,7 +246,7 @@ def main():
 
     bg_color = hex_to_rgb(args.bg_color)
     title_color = hex_to_rgb(args.title_color)
-    titles = args.titles or []
+    existing = len(prs.slides)
 
     if args.layout == "grid":
         # Grid: batch images into slides
@@ -268,6 +272,10 @@ def main():
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(output_path))
+    per_page = args.cols * 2 if args.layout == "grid" else 1
+    expected = existing + (len(image_paths) + per_page - 1) // per_page
+    if len(Presentation(str(output_path)).slides) != expected:
+        raise SystemExit("Saved presentation page count mismatch")
     print(f"Presentation saved: {output_path.resolve()}")
     print(f"  {len(image_paths)} images, {len(prs.slides)} slides, layout: {args.layout}")
 

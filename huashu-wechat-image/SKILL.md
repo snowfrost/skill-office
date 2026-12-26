@@ -11,7 +11,7 @@ description: |
 **绝对不能跳过设计提案直接出图。** 正确流程：
 
 ```
-理解内容 → 设计提案（2-3个方向）→ 用户选择 → 生成 → 预览确认 → 上传
+理解内容 → 设计提案（2-3个方向）→ 用户选择 → 生成 → 预览确认 → 本地交付（可选上传）
 ```
 
 设计审美画像和提案格式见姊妹skill `xhs-image/SKILL.md`，公众号配图同样适用。
@@ -53,6 +53,8 @@ description: |
 | > 5000字 | 8-10张 | 不超过10张，避免过度打断 |
 
 ---
+
+生成脚本从技能目录运行。封面请求 21:9，居中裁切为 1800×766，人工复核中央安全区。比例不符时保留 .pending.png 并返回失败。并行时逐项检查退出码，失败项单独列出。
 
 ## Step 1: 风格选择 ✅ 用户确认
 
@@ -286,8 +288,7 @@ TEXT TO RENDER:
 #### 3-B-3. 生成
 
 ```bash
-export $(grep GEMINI_API_KEY ~/.claude/.env) && \
-uv run /Users/alchain/Documents/写作/.claude/skills/wechat-image/scripts/generate_image.py \
+uv run scripts/generate_image.py \
   --prompt "[完整prompt]" \
   --filename "[timestamp]-wechat-[类型]-[描述].png" \
   --aspect [cover|wide|standard|square]
@@ -327,13 +328,9 @@ uv run /Users/alchain/Documents/写作/.claude/skills/wechat-image/scripts/gener
 
 ---
 
-## Step 4: 上传图床
+## 可选公开上传
 
-```bash
-python3 /Users/alchain/Documents/写作/tools/upload_image.py "[图片路径]"
-```
-
-返回 ImgBB 永久链接。**公众号文章必须使用网络链接**，本地路径在发布后失效。
+默认只交付本地文件。仅在用户确认具体图片、服务和公开范围后，按相邻的 huashu-image-upload/SKILL.md 预检和上传。缺配置、未授权或失败时保留本地文件并列为待发布。不要自动重试付费请求。
 
 ---
 
@@ -382,7 +379,7 @@ python3 /Users/alchain/Documents/写作/tools/upload_image.py "[图片路径]"
 - 正文图用中间色调背景（适配深色模式）
 - 信息图优先 HTML → 截图（文字精确）
 - 氛围图优先 AI 生成（创意性强）
-- 图片上传到图床获取永久链接
+- 需要公开发布且已获授权才上传，保留本地副本
 - 同一文章插图风格统一
 - 每 800-1200 字配一张图
 - 每个 H2 章节至少一张
@@ -407,9 +404,9 @@ python3 /Users/alchain/Documents/写作/tools/upload_image.py "[图片路径]"
          Step 2 默认AI生成（仅精确数据表格走HTML）
                 ↓
          Step 3 生成 → 预览 → 用户确认
-           ├→ 满意 → Step 4 上传
+           ├→ 满意 → 交付本地文件
            ├→ 文字渲染有误 → 该张改用HTML兜底
-           └→ 不满意 → 调整prompt重新生成
+           └→ 不满意 → 调整 prompt，经用户同意后再生成
 ```
 
 ## 相关 Skills

@@ -3,13 +3,15 @@
 横纵分析法报告 Markdown → PDF 转换脚本 (WeasyPrint版)
 用法: python md_to_pdf.py input.md output.pdf [--title "报告标题"] [--author "作者"]
 
-依赖: pip install weasyprint markdown --break-system-packages
+依赖: pip install weasyprint markdown
 """
 
 import sys
 import os
 import re
 import argparse
+from pathlib import Path
+from html import escape
 import markdown
 
 # ── CSS 样式 ──
@@ -202,7 +204,7 @@ a {
 
 
 def md_to_html(md_text, title="横纵分析报告", subtitle="横纵分析法深度研究报告",
-               meta_line="", author="数字生命卡兹克"):
+               meta_line="", author=""):
     """将 Markdown 转为带封面的 HTML"""
 
     # 用 markdown 库转换正文
@@ -230,7 +232,7 @@ def md_to_html(md_text, title="横纵分析报告", subtitle="横纵分析法深
         <div class="subtitle">{subtitle}</div>
         {"<div class='meta'>" + meta_line + "</div>" if meta_line else ""}
         <hr class="divider">
-        <div class="meta">作者: {author}</div>
+        {"<div class='meta'>作者 " + escape(author) + "</div>" if author else ""}
     </div>
     """
 
@@ -254,7 +256,8 @@ def main():
     parser.add_argument("input", help="输入的 Markdown 文件路径")
     parser.add_argument("output", help="输出的 PDF 文件路径")
     parser.add_argument("--title", default=None, help="报告标题")
-    parser.add_argument("--author", default="数字生命卡兹克", help="作者名")
+    parser.add_argument("--author", default="", help="可选作者名")
+    parser.add_argument("--html-only", action="store_true", help="仅生成 HTML")
     args = parser.parse_args()
 
     with open(args.input, "r", encoding="utf-8") as f:
@@ -271,14 +274,20 @@ def main():
     html = md_to_html(md_text, title=args.title or "横纵分析报告", meta_line=meta_line, author=args.author)
 
     # 保存中间 HTML（便于调试）
-    html_path = args.output.replace('.pdf', '.html')
+    base = Path(args.input).resolve().as_uri()
+    html_path = Path(args.output).with_suffix(".html")
+    html = html.replace("<head>", f'<head><base href="{base}">', 1)
     with open(html_path, 'w', encoding='utf-8') as f:
         f.write(html)
     print(f"[OK] HTML 已生成: {html_path}")
 
-    # 转 PDF
-    from weasyprint import HTML
-    HTML(string=html).write_pdf(args.output)
+    if args.html_only:
+        return
+    try:
+        from weasyprint import HTML
+    except (ImportError, OSError) as exc:
+        raise SystemExit("缺少 WeasyPrint 或原生 Pango/GObject，已保留 HTML，未生成 PDF。") from exc
+    HTML(string=html, base_url=base).write_pdf(args.output)
     size_kb = os.path.getsize(args.output) / 1024
     print(f"[OK] PDF 已生成: {args.output} ({size_kb:.1f} KB)")
 

@@ -63,7 +63,7 @@ header: "Output"
 question: "Default output directory?"
 options:
   - label: "x-to-markdown (Recommended)"
-    description: "Save to ./x-to-markdown/{username}/{tweet-id}.md"
+    description: "Save to ./x-to-markdown/{username}/{tweet-id}/{content-slug}.md"
 ```
 
 Note: User will likely choose "Other" to type a custom path.

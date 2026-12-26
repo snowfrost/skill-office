@@ -1,8 +1,9 @@
 ---
 name: ljg-present
 description: "极简演讲铸造器（Outline-Faithful）。把 orgmode/markdown outline 1:1 铸成单文件离线 HTML；以一页一语义动作、六种固定构图角色、留白预算和投影大字门槛控制密度，支持 black/red/yellow、hacker、hacker-dark、表格、ASCII、LaTeX、自适应与翻页笔。USE WHEN 用户要求讲这个、present、做成演讲、slides、标语流、宣言体、slogan、manifesto、按 outline 美化。NOT FOR 内容提炼、改写或企业 PPT。"
-user_invocable: true
-version: "4.5.0"
+metadata:
+  user_invocable: true
+  version: 4.5.0
 ---
 
 # ljg-present：演讲铸造器
@@ -142,7 +143,7 @@ bun Tools/ValidateDeck.ts ~/Downloads/<deck>.html --theme <theme>
 
 Validator 负责静态契约：模板版本、JS 语法、标题 cover、header/footer、零动效、公式保护、多行布局、fit guard、页面类型、翻页键和外链资源。
 
-视觉判断必须用 Interceptor 在隔离浏览器中复验典型页与高密度页。若隔离 context 不可用，报告「静态验证通过，尚未浏览器视觉复验」；不能改用主浏览器或其他截图工具，也不能宣称视觉已验证。
+隔离浏览器可使用 Interceptor 或等效的独立测试环境。复验典型页与高密度页，记录视口、字号、内容溢出、图片加载和切页结果。无隔离环境时明确“静态验证通过，尚未浏览器视觉复验”。禁止使用用户主浏览器数据。
 
 ## Gotchas
 

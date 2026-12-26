@@ -1,8 +1,9 @@
 ---
 name: ljg-card
 description: "Content caster (铸). Transforms text into PNG through precise HTML typography and, when the mold needs it, generated raster imagery. Four molds: -l (default) long reading card, -f source-faithful full text, -c comic, -w whiteboard. USE WHEN user says '铸', 'cast', '做成图', '做成卡片', '做成海报', '原文排版', '全文卡片', '漫画', or '白板'."
-user_invocable: true
-version: "7.3.1"
+metadata:
+  user_invocable: true
+  version: 7.3.1
 ---
 
 # ljg-card：铸
@@ -40,6 +41,8 @@ version: "7.3.1"
 `-f` 不生成新图；只有原稿自带图片时才补读 `references/image-generation.md` 的资产身份、来源保真与本地落盘合同。
 
 ## `-f` 字体优先级
+
+运行 assets/build-fixtures.ts 时，默认按实际字形、对比度、行高、宽度和无远程字体检查，仍需目视排除缺字。仅在有对应字体的专项环境设置 LJG_CARD_REQUIRE_KINGHWA=1 或 LJG_CARD_REQUIRE_MAC_FONTS=1。
 
 `-f` 的所有编辑性文字优先使用本机已安装的 `KingHwa_OldSong`，包括 title、headline、章节标题、正文、强调、图注、表头与署名，从而保持整张长卡的字体气质统一。浏览器检测不到时，正文回退到 `Songti SC`、`STSong`、`Noto Serif CJK SC` 与 `serif`，标题类文字回退到 `PingFang SC`、`Hiragino Sans GB`、`Microsoft YaHei` 与系统 sans。不得为了制卡联网下载、临时安装或远程引用该字体。`code`、`pre` 与来源行保留等宽字体，因为字符对齐在这些位置承担语义。
 
@@ -185,4 +188,4 @@ bun test
 bun run fixtures
 ```
 
-第一条检查共享协议、四路引用、位图槽、白板来源对账、全文忠实度合同与禁用项；第二条运行纯函数与反例测试；第三条在 `/tmp/ljg-card-v7-fixtures/` 生成代表 HTML，运行全文与白板来源校验，随后用 `capture.ts` 实际截图并读回 PNG。
+第一条检查共享协议、四路引用、位图槽、白板来源对账、全文忠实度合同与禁用项；第二条运行纯函数与反例测试；第三条在 LJG_CARD_FIXTURE_DIR 指向的独立目录（默认 /tmp/ljg-card-v7-fixtures/） 生成代表 HTML，运行全文与白板来源校验，随后用 `capture.ts` 实际截图并读回 PNG。

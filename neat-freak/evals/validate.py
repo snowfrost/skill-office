@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import re
-import stat
+
 from pathlib import Path
 
 
@@ -21,6 +21,9 @@ def folded_description(frontmatter: str) -> str:
     active = False
     for line in lines:
         if line.startswith("description:"):
+            inline = line.partition(":")[2].strip()
+            if inline and inline not in (">", "|", ">-", "|-"):
+                captured.append(inline)
             active = True
             continue
         if active and re.match(r"^[a-z][a-z0-9-]*:", line):
@@ -81,7 +84,8 @@ def main() -> None:
 
     inventory = ROOT / "scripts/audit-inventory.sh"
     assert inventory.is_file(), "read-only inventory script is missing"
-    assert inventory.stat().st_mode & stat.S_IXUSR, "inventory script is not executable"
+    # Explicit Bash invocation does not require a POSIX executable bit.
+    assert "bash scripts/audit-inventory.sh" in text, "use the documented Bash invocation"
     inventory_text = inventory.read_text(encoding="utf-8")
     assert "Read-only inventory" in inventory_text
     for forbidden in (" rm ", "mv ", "git clean", "git reset", "systemctl"):

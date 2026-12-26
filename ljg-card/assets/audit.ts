@@ -41,7 +41,7 @@ for (const file of activeFiles) {
 }
 
 const skill = await text(join(root, "SKILL.md"));
-requireThat(/version:\s*"\d+\.\d+\.\d+"/.test(skill), "SKILL version is not valid semver");
+requireThat(/^\s*version:\s*(["']?)\d+\.\d+\.\d+\1\s*$/m.test(skill.split("---")[1] ?? ""), "SKILL version is not valid semver");
 requireThat(skill.includes("references/image-generation.md"), "shared protocol missing from SKILL route");
 requireThat(skill.includes("`-l`（默认）"), "default long mode changed");
 for (const term of [
@@ -422,8 +422,10 @@ for (const primitive of [
   "headline_platform_fonts",
   "Installed KingHwa_OldSong did not unify body, title, and headline",
   "whiteboard-font-readback",
-  "Whiteboard title or visible transition did not resolve to local Kaiti SC",
-  "Whiteboard body did not resolve to local PingFang SC",
+  "LJG_CARD_REQUIRE_KINGHWA",
+  "LJG_CARD_REQUIRE_MAC_FONTS",
+  "Whiteboard glyphs were not rendered",
+  "No local text glyphs were rendered",
 ]) {
   requireThat(fixtureBuilder.includes(primitive), `full fixture does not exercise: ${primitive}`);
 }

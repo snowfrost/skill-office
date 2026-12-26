@@ -1,7 +1,6 @@
 ---
 name: baoyu-post-to-wechat
 description: Posts content to WeChat Official Account (微信公众号) via API or Chrome CDP. Supports article posting (文章) with HTML, markdown, or plain text input, and image-text posting (贴图, formerly 图文) with multiple images. Markdown article workflows default to converting ordinary external links into bottom citations for WeChat-friendly output. Use when user mentions "发布公众号", "post to wechat", "微信公众号", or "贴图/图文/文章".
-version: 1.118.2
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-post-to-wechat
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.118.2
 ---
 
 # Post to WeChat Official Account
@@ -222,6 +222,8 @@ ${BUN_X} {baseDir}/scripts/wechat-article.ts --markdown <markdown_file> --theme 
 ${BUN_X} {baseDir}/scripts/wechat-article.ts --html <html_file>
 ```
 
+These browser-article commands preview locally. Only append `--submit` when the user explicitly requested saving a draft. Report a draft only after a successful save receipt. For an API preview, use `--dry-run`.
+
 ### Step 5: Completion Report
 
 ```
@@ -272,7 +274,7 @@ Files created:
 |-------|-----|
 | Missing API credentials | Follow guided setup in Step 2 |
 | Access token error | Verify credentials valid and not expired |
-| Not logged in (browser) | First run opens browser — scan QR to log in. Set `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` to receive the QR image via Telegram |
+| Not logged in (browser) | Scan the QR code in the local browser. Never send QR codes or screenshots to third parties. |
 | Chrome not found | Set `WECHAT_BROWSER_CHROME_PATH` |
 | Title/summary missing | Use auto-generation or provide manually |
 | No cover image | Add frontmatter cover or place `imgs/cover.png` in article directory |

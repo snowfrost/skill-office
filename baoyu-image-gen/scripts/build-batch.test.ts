@@ -7,8 +7,8 @@ import { promisify } from "node:util";
 import test from "node:test";
 
 const execFileAsync = promisify(execFile);
-const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..");
-const scriptPath = path.join(repoRoot, "skills", "baoyu-image-gen", "scripts", "build-batch.ts");
+const repoRoot = import.meta.dirname;
+const scriptPath = path.join(import.meta.dirname, "build-batch.ts");
 
 async function makeFixture(): Promise<{
   root: string;
@@ -59,7 +59,9 @@ test("build-batch omits default model so baoyu-image-gen can resolve env or EXTE
   };
 
   assert.equal(batch.tasks.length, 1);
-  assert.equal(batch.tasks[0]?.provider, "replicate");
+  assert.equal(Object.hasOwn(batch.tasks[0]!, "provider"), false);
+  assert.deepEqual(batch.tasks[0]?.promptFiles, ["prompts/01-demo.md"]);
+  assert.equal(batch.tasks[0]?.image, "01-demo.png");
   assert.equal(Object.hasOwn(batch.tasks[0]!, "model"), false);
 });
 

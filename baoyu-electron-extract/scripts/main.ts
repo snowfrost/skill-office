@@ -624,7 +624,10 @@ export function restoreFromMap(
   const contents = Array.isArray(data.sourcesContent)
     ? (data.sourcesContent as unknown[])
     : null;
-  if (!sources || !contents) return 0;
+  if (!sources || !contents || !contents.length) {
+    warnings.push(mapPath + ": no embedded sourcesContent or source paths, skipped");
+    return 0;
+  }
   if (sources.length !== contents.length) {
     warnings.push(`${mapPath}: sources/sourcesContent length mismatch`);
   }
@@ -633,7 +636,10 @@ export function restoreFromMap(
   for (let i = 0; i < n; i++) {
     const src = sources[i];
     const content = contents[i];
-    if (typeof src !== "string" || typeof content !== "string") continue;
+    if (typeof src !== "string" || typeof content !== "string") {
+      warnings.push(mapPath + ": missing path or embedded source at index " + i);
+      continue;
+    }
     if (shouldSkipRestoredSource(src)) continue;
     const restoredPath = normalizeSourcePath(
       src,
@@ -649,7 +655,16 @@ export function restoreFromMap(
     }
     try {
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, content);
+      let destination = target;
+      if (existsSync(target)) {
+        if (readFileSync(target, "utf8") === content) continue;
+        const digest = createHash("sha256").update(content).digest("hex").slice(0, 16);
+        const extension = extname(target);
+        destination = target.slice(0, target.length - extension.length) + ".conflict-" + digest + extension;
+        if (existsSync(destination) && readFileSync(destination, "utf8") === content) continue;
+      }
+      writeFileSync(destination, content, { flag: "wx" });
+      if (target !== destination) warnings.push(mapPath + ": conflicting source " + src + " saved as " + destination);
       written += 1;
     } catch (e: any) {
       warnings.push(`write ${target}: ${e.message}`);

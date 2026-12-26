@@ -15,7 +15,7 @@ description: |
 - `yt-dlp`（抖音视频下载，需 `pip install yt-dlp` 或 `brew install yt-dlp`）
 - `GEMINI_API_KEY` 环境变量（用于Gemini视频分析，从 https://aistudio.google.com/apikey 获取）
 - `GEMINI_BASE_URL` 环境变量（可选，自定义API端点如代理/中转，不设置则用官方端点）
-- Chrome浏览器已登录抖音（用于提取下载Cookie）
+- 默认不读 Cookie，明确授权后才可指定 --cookies-browser。保持系统代理及证书校验。
 
 **路径约定**：下文中 `SKILL_DIR` 指本SKILL.md所在目录的绝对路径。运行脚本前，先用 `dirname` 或 Glob 工具确定SKILL.md的实际位置，替换 `SKILL_DIR`。
 
@@ -23,10 +23,10 @@ description: |
 
 ### Step 1: 收集输入
 
-向用户收集以下信息：
+先判断有无竞品视频。有视频时可提供 1–5 个链接，或直接给本地文件并跳过下载。无视频时跳过下载和竞品分析，走末尾的无视频流程。
 
 **必填**：
-- 抖音视频链接（1-5个对标/竞品视频）
+
 - 产品信息（名称、核心卖点、目标人群、价格）
 - 脚本类型：种草视频 or 千川投放素材
 
@@ -36,7 +36,7 @@ description: |
 - 品牌调性要求
 - 投放目标（直播间引流/商品详情页/关注转化）
 
-如果用户只提供了部分信息，主动询问缺失项。
+只确认会实质改变脚本的缺失信息。上传文件到外部模型须确认内容范围与费用。采样或截取参数不受支持时说明失败，按需本地预裁，不自动重试。
 
 ---
 
@@ -53,10 +53,10 @@ uv run SKILL_DIR/scripts/download_douyin.py \
 **参数说明**：
 - `--urls`：支持短链、页面链接、分享文本（自动提取URL）
 - `--output-dir`：默认当前工作目录下 `_temp/douyin-downloads/`
-- `--cookies-browser`：默认chrome，可选edge/firefox
+- `--cookies-browser`：默认不读取，授权后可指定相应浏览器
 
 **下载失败时**：
-1. 提示用户确认Chrome已登录抖音
+1. 优先使用用户提供且获准使用的本地素材
 2. 建议手动下载视频放入 `_temp/douyin-downloads/`
 3. 如果有douyin-mcp-server可用，尝试通过MCP下载
 

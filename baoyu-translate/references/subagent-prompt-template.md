@@ -63,9 +63,9 @@ You are translating chunk {NN} of {total_chunks}.
 Context: {brief description of what this chunk covers and where it sits in the overall argument}
 
 Translate this chunk:
-1. Read `{output_dir}/chunks/chunk-{NN}.md`
+1. Read `{run}/chunk-{NN}.md`
 2. Translate following the instructions in 02-prompt.md
-3. Save translation to `{output_dir}/chunks/chunk-{NN}-draft.md`
+3. Save translation to `{run}/chunk-{NN}-draft.md`
 ```
 
 ### Non-chunked mode

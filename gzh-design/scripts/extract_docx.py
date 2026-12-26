@@ -100,10 +100,11 @@ def extract(docx_path, out_md):
                 cells = ["".join(t.text or "" for t in tc.iter(f"{W}t"))
                          .strip().replace("|", "\\|") or " "
                          for tc in tr.findall(f"{W}tc")]
+                if not rows:
+                    ncols = len(cells)
                 rows.append("| " + " | ".join(cells) + " |")
             if rows:
                 lines.append(rows[0])
-                ncols = rows[0].count("|") - 1
                 lines.append("|" + "---|" * ncols)
                 lines.extend(rows[1:])
                 lines.append("")

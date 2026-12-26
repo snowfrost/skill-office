@@ -333,7 +333,6 @@ Generate AI illustrations for key slides, then create HTML slide files.
 > `uv run <本仓库路径>/huashu-wechat-image/scripts/generate_image.py --prompt "..." --filename "..." --resolution 2K`
 
 ```bash
-export $(grep GEMINI_API_KEY ~/.claude/.env) && \
 uv run ~/.claude/skills/nano-banana-pro/scripts/generate_image.py \
   --prompt "[description]" \
   --filename "[timestamp]-slide-[N]-[name].png" \
@@ -500,7 +499,6 @@ floating at the inflection point.
 **Generation command** (same tool, but full-slide prompts):
 
 ```bash
-export $(grep GEMINI_API_KEY ~/.claude/.env) && \
 uv run ~/.claude/skills/nano-banana-pro/scripts/generate_image.py \
   --prompt "[full slide prompt]" \
   --filename "slide-[NN]-[name].png" \
@@ -528,18 +526,11 @@ Show ALL generated slide images to the user. Ask:
 
 ### 4-A: html2pptx Workflow (Path A)
 
-Create HTML files per slide, convert with `html2pptx.js`:
+优先使用相邻的 huashu-data-pro 构建器。确认其依赖已安装，从本技能目录执行。未安装该同伴时，保留 HTML 或改用下方图像装配流程。
 
-```javascript
-const pptxgen = require('pptxgenjs');
-const html2pptx = require(process.env.HOME + '/.agents/skills/pptx/scripts/html2pptx.js');
-
-const pptx = new pptxgen();
-pptx.layout = 'LAYOUT_16x9';
-await html2pptx('slide1.html', pptx);
-await html2pptx('slide2.html', pptx);
-await pptx.writeFile({ fileName: 'output.pptx' });
-```
+~~~bash
+node ../huashu-data-pro/scripts/build_pptx.js --slides slide1.html slide2.html --output output.pptx
+~~~
 
 **HTML rules** (from pptx skill):
 - Body dimensions: `width: 720pt; height: 405pt` (16:9)
@@ -549,18 +540,15 @@ await pptx.writeFile({ fileName: 'output.pptx' });
 - Use web-safe fonts only (Arial, Helvetica, Georgia, etc.)
 - Images: `<img src="illustration.png" style="width: Xpt; height: Ypt;">`
 
-**Known issue:** Chinese characters in file paths can break image loading. Use symlinks to ASCII paths if needed:
-```bash
-ln -sf "/path/with/中文/" /tmp/ascii-path
-```
+路径含空格、中文时先用一页样本核对本地图片显示，必要时将授权素材复制到独立的临时目录中。
 
 ### 4-B: Image Assembly (Path B)
 
-Assemble generated slide images into PPTX using `create_slides.py`:
+从本技能目录运行。缺图默认报错，明确允许跳过才加 --skip-missing，标题按原图序号配对。回读页数后再交付。使用 `create_slides.py`:
 
 ```bash
-uv run ~/.claude/skills/image-to-slides/scripts/create_slides.py \
-  slide-01-cover.png slide-02-intro.png slide-03-definition.png ... \
+uv run scripts/create_slides.py \
+  slide-01-cover.png slide-02-intro.png slide-03-definition.png \
   --layout fullscreen \
   --bg-color 000000 \
   -o output.pptx

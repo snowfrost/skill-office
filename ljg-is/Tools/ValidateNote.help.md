@@ -11,7 +11,7 @@
 `ljg-is-v4`、`ljg-is-v3`、`ljg-is-v2` 和无 schema 的 legacy 笔记仍可读取验证，但不会被新工作流生成。
 
 ```bash
-bun ~/.agents/skills/ljg-is/Tools/ValidateNote.ts \
+bun Tools/ValidateNote.ts \
   ~/Context/20260823T010203--理解-目标函数__is.org
 ```
 
@@ -20,5 +20,5 @@ bun ~/.agents/skills/ljg-is/Tools/ValidateNote.ts \
 运行自检：
 
 ```bash
-bun test ~/.agents/skills/ljg-is/Tools/ValidateNote.test.ts
+bun test Tools/ValidateNote.test.ts
 ```

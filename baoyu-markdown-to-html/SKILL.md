@@ -1,7 +1,6 @@
 ---
 name: baoyu-markdown-to-html
 description: Converts Markdown to styled HTML with WeChat-compatible themes. Supports code highlighting, math, Mermaid (rendered to PNG via headless Chrome), PlantUML, footnotes, alerts, infographics, and optional bottom citations for external links. Use when user asks for "markdown to html", "convert md to html", "md 转 html", "微信外链转底部引用", or needs styled HTML output from markdown.
-version: 1.117.3
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-markdown-to-html
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.117.3
 ---
 
 # Markdown to HTML Converter
@@ -178,7 +178,7 @@ ${BUN_X} {baseDir}/scripts/main.ts article.md --title "My Article"
 - Output: `/path/to/article.html`
 
 **Conflict handling**: If HTML file already exists, it will be backed up first:
-- Backup: `/path/to/article.html.bak-YYYYMMDDHHMMSS`
+- Backup: `/path/to/article.html.bak-YYYYMMDDHHMMSS-<uuid>`
 
 **JSON output to stdout:**
 
@@ -188,7 +188,7 @@ ${BUN_X} {baseDir}/scripts/main.ts article.md --title "My Article"
   "author": "Author Name",
   "summary": "Article summary...",
   "htmlPath": "/path/to/article.html",
-  "backupPath": "/path/to/article.html.bak-20260128180000",
+  "backupPath": "/path/to/article.html.bak-20260128180000-<uuid>",
   "contentImages": [
     {
       "placeholder": "MDTOHTMLIMGPH_1",

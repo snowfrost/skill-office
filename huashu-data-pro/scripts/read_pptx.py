@@ -55,12 +55,14 @@ def read_pptx(filepath, output_format='text', inventory_only=False, slide_num=No
     height_in = prs.slide_height / 914400
     total_slides = len(prs.slides)
 
-    print(f"文件: {os.path.basename(filepath)}")
-    print(f"尺寸: {width_in:.1f}\" x {height_in:.1f}\" ({width_in/height_in:.2f}:1)")
-    print(f"页数: {total_slides}")
+    if output_format == "json" and slide_num is not None and not 1 <= slide_num <= total_slides:
+        raise SystemExit("指定的幻灯片不存在")
+    print(f"文件 {os.path.basename(filepath)}，尺寸 {width_in:.1f} x {height_in:.1f}，页数 {total_slides}", file=sys.stderr)
 
     if inventory_only:
-        print(f"\n幻灯片清单:")
+        inventory = []
+        if output_format != "json":
+            print("幻灯片清单:")
         for i, slide in enumerate(prs.slides, 1):
             layout_name = slide.slide_layout.name if slide.slide_layout else "无布局"
             shapes_count = len(slide.shapes)
@@ -71,7 +73,12 @@ def read_pptx(filepath, output_format='text', inventory_only=False, slide_num=No
                     text_preview = shape.text_frame.text.strip()[:60]
                     if text_preview:
                         break
-            print(f"  [{i:>3}] 布局: {layout_name:<20} 元素: {shapes_count:<4} 备注: {'有' if has_notes else '无'}  {text_preview}")
+            if output_format == "json":
+                inventory.append(dict(number=i, layout=layout_name, shapes=shapes_count, notes=has_notes, preview=text_preview))
+            else:
+                print(f"  [{i:>3}] 布局: {layout_name:<20} 元素: {shapes_count:<4} 备注: {'有' if has_notes else '无'}  {text_preview}")
+        if output_format == "json":
+            print(json.dumps({"total": total_slides, "slides": inventory}, ensure_ascii=False))
         return
 
     # 提取内容
@@ -133,7 +140,7 @@ def read_pptx(filepath, output_format='text', inventory_only=False, slide_num=No
 
     # 输出
     if output_format == 'json':
-        print(json.dumps(slides_data, ensure_ascii=False, indent=2))
+        print(json.dumps({"total": total_slides, "slides": slides_data}, ensure_ascii=False, indent=2))
     elif output_format == 'markdown':
         for slide_data in slides_data:
             print(f"\n## 第 {slide_data['number']} 页")
@@ -196,6 +203,8 @@ def main():
 
     args = parser.parse_args()
 
+    if args.thumbnails and args.format == "json":
+        parser.error("--thumbnails 不支持 JSON")
     if args.thumbnails:
         export_thumbnails(args.filepath, args.thumbnails)
     else:

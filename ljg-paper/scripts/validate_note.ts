@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { basename } from "node:path";
+import { basename, posix, win32 } from "node:path";
 import { readFileSync } from "node:fs";
 import { normalizeLegacyMap } from "./paper_map_compat";
 
@@ -131,7 +131,10 @@ export function validate(content: string, file: string, paperMap?: string): Resu
 
   const sourceLines = content.match(/^#\+source:.*$/gim) ?? [];
   if (sourceLines.length !== 1) errors.push(`#+source 必须且只能出现一次，当前为 ${sourceLines.length}`);
-  if (sourceLines.length === 1 && !/^#\+source:\s+(?:https?:\/\/\S+|\/[^\r\n]+?)\s*$/i.test(sourceLines[0])) {
+  const source = sourceLines[0]?.replace(/^#\+source:[ \t]*/i, "").trim() ?? "";
+  const absoluteFile = posix.isAbsolute(source) ||
+    (/^(?:[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(source) && win32.isAbsolute(source));
+  if (sourceLines.length === 1 && !(absoluteFile || /^https?:\/\/\S+$/i.test(source))) {
     errors.push("#+source 只放一个裸原始 URL 或绝对本地原文路径，不加描述或参考资料列表");
   }
 

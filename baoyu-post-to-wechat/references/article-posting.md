@@ -5,7 +5,7 @@ Post markdown articles to WeChat Official Account with full formatting support.
 ## Usage
 
 ```bash
-# Post markdown article
+# Preview locally (add --submit only with permission to save a draft)
 ${BUN_X} ./scripts/wechat-article.ts --markdown article.md
 
 # With theme
@@ -30,6 +30,7 @@ ${BUN_X} ./scripts/wechat-article.ts --markdown article.md --author "作者名" 
 | `--summary <text>` | Article summary |
 | `--html <path>` | Pre-rendered HTML file (alternative to markdown) |
 | `--profile <dir>` | Chrome profile directory |
+| `--submit` | Open the browser and save a draft. Without this flag, preview locally only. |
 
 ## Markdown Format
 

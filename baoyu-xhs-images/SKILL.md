@@ -1,10 +1,10 @@
 ---
 name: baoyu-xhs-images
 description: Generates infographic image card series with 12 visual styles, 8 layouts, and 3 color palettes. Breaks content into 1-10 cartoon-style image cards optimized for social media engagement. Use when user mentions "小红书图片", "小红书种草", "小绿书", "微信图文", "微信贴图", "image cards", "图片卡片", baoyu-xhs-images, or wants social media infographic series.
-version: 2.0.1
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-xhs-images
+  version: 2.0.1
 ---
 
 # Image Card Series Generator
@@ -368,13 +368,13 @@ Then ask one question — three paths. Verbatim option copy: `references/confirm
 
 With confirmed outline + style + layout + palette:
 
-**Visual consistency — image-1 anchor chain**: character / mascot / color rendering drifts between calls unless you anchor them. Generate image 1 (cover) first WITHOUT `--ref`, then pass image 1 as `--ref` to every subsequent image. This is the single most important consistency trick for this skill — don't skip it even if the backend also supports a session ID.
+**Visual consistency — image-1 anchor chain**: character / mascot / color rendering drifts between calls unless you anchor them. Pass verified `direct` user references to image 1, then pass the validated image 1 alone to subsequent images when supported. This is the single most important consistency trick for this skill — don't skip it even if the backend also supports a session ID.
 
 Generation flow:
 
 1. Write the full prompt for every image to `prompts/NN-{type}-{slug}.md` in the user's preferred language (backup rule applies), then verify all selected prompt files exist.
-2. Generate **image 1** first without `--ref`; backup rule applies to the PNG file. This establishes the anchor.
-3. Build a task list for **images 2+** using image 1 as `--ref <path-to-image-01.png>`.
+2. Generate **image 1** first with `--ref` for all `direct` files. Omit `--ref` only when there are no direct files. If a required file is missing or the backend cannot accept it, pause for a compatible choice. Back up the old PNG separately. Stop the batch if the newly generated image cannot be opened or fails the brand and content checks.
+3. Build a task list for **images 2+** using only the approved image 1 as `--ref <path-to-image-01.png>` on supported backends. For a backend with no reference support and no required direct material, repeat the approved visual description.
 4. Dispatch images 2+ in batches per the `## Batch Generation Policy`: backend native batch first, runtime parallel tool calls second, sequential only as fallback.
 5. Report progress after each completed image. On failure, retry only the failed item once from the same saved prompt file.
 

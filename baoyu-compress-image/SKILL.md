@@ -1,7 +1,6 @@
 ---
 name: baoyu-compress-image
 description: Compresses images to WebP (default) or PNG with automatic tool selection. Use when user asks to "compress image", "optimize image", "convert to webp", or reduce image file size.
-version: 1.56.1
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-compress-image
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.56.1
 ---
 
 # Image Compressor
@@ -48,12 +48,14 @@ ${BUN_X} {baseDir}/scripts/main.ts <input> [options]
 | Option | Short | Description | Default |
 |--------|-------|-------------|---------|
 | `<input>` | | File or directory | Required |
-| `--output` | `-o` | Output path | Same path, new ext |
+| `--output` | `-o` | File or directory. Preserves originals and subdirectories, refuses overwrites | Same path, new ext |
 | `--format` | `-f` | webp, png, jpeg | webp |
 | `--quality` | `-q` | Quality 0-100 | 80 |
 | `--keep` | `-k` | Keep original | false |
 | `--recursive` | `-r` | Process subdirs | false |
 | `--json` | | JSON output | false |
+
+In directory mode, JSON includes `files` and `errors`. Conflicting names fail together. Any failure sets a nonzero exit status. Without `-o` or `--keep`, conversion renames originals to `*_original` and same-extension compression replaces the source.
 
 ## Examples
 
@@ -64,7 +66,10 @@ ${BUN_X} {baseDir}/scripts/main.ts image.png
 # Keep PNG format
 ${BUN_X} {baseDir}/scripts/main.ts image.png -f png --keep
 
-# Directory recursive
+# Directory recursive, preserve originals
+${BUN_X} {baseDir}/scripts/main.ts ./images/ -r -o ./compressed/ --json
+
+# Directory recursive, in place
 ${BUN_X} {baseDir}/scripts/main.ts ./images/ -r -q 75
 
 # JSON output

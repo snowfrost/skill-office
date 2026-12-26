@@ -3,6 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 
+import { resolveGeminiWebDataDir } from './gemini-webapi/utils/paths.js';
 import { GeminiClient, GeneratedImage, Model, type ModelOutput } from './gemini-webapi/index.js';
 import { resolveGeminiWebChromeProfileDir, resolveGeminiWebCookiePath, resolveGeminiWebSessionPath, resolveGeminiWebSessionsDir } from './gemini-webapi/utils/index.js';
 
@@ -282,14 +283,23 @@ function normalizeOutputImagePath(p: string): string {
   return `${full}.png`;
 }
 
+async function requireConsent(): Promise<void> {
+  const file = path.join(resolveGeminiWebDataDir(), 'consent.json');
+  const consent = await readFile(file, 'utf8').then(raw => JSON.parse(raw)).catch(() => null);
+  if (consent?.accepted !== true || consent.disclaimerVersion !== '1.0' ||
+      typeof consent.acceptedAt !== 'string' || !Number.isFinite(Date.parse(consent.acceptedAt))) {
+    throw new Error('Explicit consent required before login or requests. Review the disclaimer in SKILL.md.');
+  }
+  console.error('Using unofficial API with consent recorded on ' + consent.acceptedAt);
+}
+
 async function loadSession(id: string): Promise<SessionRecord | null> {
   const p = resolveGeminiWebSessionPath(id);
   try {
     const raw = await readFile(p, 'utf8');
-    const j = JSON.parse(raw) as unknown;
-    if (!j || typeof j !== 'object') return null;
-
-    const sid = (typeof (j as any).id === 'string' && (j as any).id.trim()) || (typeof (j as any).sessionId === 'string' && (j as any).sessionId.trim()) || id;
+    const j = JSON.parse(raw);
+    const sid = j?.id ?? j?.sessionId;
+    if (sid !== id) throw new Error('Saved session ID mismatch. Refusing to resume or overwrite it.');
     const metadata = normalizeSessionMetadata((j as any).metadata ?? (j as any).chatMetadata ?? j);
     const messages = Array.isArray((j as any).messages) ? ((j as any).messages as SessionRecord['messages']) : [];
     const createdAt =
@@ -307,8 +317,9 @@ async function loadSession(id: string): Promise<SessionRecord | null> {
       createdAt,
       updatedAt,
     };
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
   }
 }
 
@@ -419,6 +430,7 @@ async function main(): Promise<void> {
     return;
   }
 
+  await requireConsent();
   if (args.login) {
     process.env.GEMINI_WEB_LOGIN = '1';
     const c = new GeminiClient();
@@ -440,6 +452,7 @@ async function main(): Promise<void> {
   }
 
   const model = resolveModel(args.modelId);
+  const saved = args.sessionId ? await loadSession(args.sessionId) : null;
 
   const c = new GeminiClient();
   await c.init({ verbose: false });
@@ -448,7 +461,7 @@ async function main(): Promise<void> {
     let chat = null as any;
 
     if (args.sessionId) {
-      sess = (await loadSession(args.sessionId)) ?? {
+      sess = saved ?? {
         id: args.sessionId,
         metadata: [null, null, null],
         messages: [],

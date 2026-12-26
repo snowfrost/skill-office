@@ -13,16 +13,11 @@
 
 ## Step 1 — 加载合同
 
-完整读取：
+单独安装可运行。先读取本技能的 References/AnnotationMethod.md、References/LayoutGrammar.md 与 References/InputSchema.md。
+用常见词解释生词，先还原语境，再解释条件、机制和结果，说明适用边界。迁移例不能代替原文证据。
+如安装目录中另有同级 ljg-plain 或 ljg-writes，可按需阅读其入口。缺少时使用上述语言规则，不运行其他技能的存档流程。
 
-1. `~/.agents/skills/ljg-plain/SKILL.md`
-2. `~/.agents/skills/ljg-writes/SKILL.md`
-3. `~/.agents/skills/ljg-writes/Workflows/WriteEssay.md`
-4. `References/AnnotationMethod.md`
-5. `References/LayoutGrammar.md`
-6. `References/InputSchema.md`
-
-借用前两个技能的语言与理解标准，不执行它们各自的 Org 落盘步骤。本工作流在 `/tmp` 生成 classic JSON、HTML、候选 PNG、manifest 与复验切片，最终只交付通过验收的 PNG。
+在用户项目的独立临时目录生成中间文件，仅交付通过验收的图像。
 
 ## Step 2 — 锁定原文
 

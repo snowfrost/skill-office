@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,7 +55,7 @@ export function resolveGeminiWebSessionsDir(): string {
 }
 
 export function resolveGeminiWebSessionPath(name: string): string {
-  const sanitized = name.replace(/[^a-zA-Z0-9_-]/g, '_');
-  return path.join(resolveGeminiWebSessionsDir(), `${sanitized}.json`);
+  const key = createHash('sha256').update(name, 'utf8').digest('hex');
+  return path.join(resolveGeminiWebSessionsDir(), key + '.json');
 }
 

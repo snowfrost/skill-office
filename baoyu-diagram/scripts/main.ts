@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { SaxesParser } from "saxes";
 import { existsSync, readFileSync, mkdirSync } from "fs";
 import { basename, dirname, extname, join, resolve } from "path";
 
@@ -10,15 +11,27 @@ interface Options {
 }
 
 function parseViewBox(svg: string): { width: number; height: number } | null {
-  const vb = svg.match(/viewBox\s*=\s*"([^"]+)"/);
-  if (vb) {
-    const parts = vb[1].split(/[\s,]+/).map(Number);
-    if (parts.length >= 4 && parts[2] > 0 && parts[3] > 0) return { width: parts[2], height: parts[3] };
+  const parser = new SaxesParser();
+  let root: Record<string, string> | undefined;
+  parser.on("opentag", tag => {
+    if (root) return;
+    if (tag.name.split(":").at(-1) !== "svg") throw new Error("Expected SVG document element");
+    root = tag.attributes;
+  });
+  parser.write(svg).close();
+  if (!root) return null;
+  const parts = root.viewBox?.trim().split(/[\s,]+/).map(Number);
+  if (parts?.length === 4 && parts.every(Number.isFinite) && parts[2] > 0 && parts[3] > 0) {
+    return { width: parts[2], height: parts[3] };
   }
-  const w = svg.match(/\bwidth\s*=\s*"(\d+(?:\.\d+)?)"/);
-  const h = svg.match(/\bheight\s*=\s*"(\d+(?:\.\d+)?)"/);
-  if (w && h) return { width: Number(w[1]), height: Number(h[1]) };
-  return null;
+  const units: Record<string, number> = { px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, pt: 96 / 72, pc: 16 };
+  const pixels = (length?: string) => {
+    const match = length?.trim().match(/^(\d+(?:\.\d+)?|\.\d+)(px|in|cm|mm|pt|pc)?$/i);
+    return match ? Number(match[1]) * units[match[2]?.toLowerCase() || "px"] : 0;
+  };
+  const width = pixels(root.width);
+  const height = pixels(root.height);
+  return width > 0 && height > 0 && Number.isFinite(width + height) ? { width, height } : null;
 }
 
 function getOutputPath(input: string, scale: number, custom?: string): string {

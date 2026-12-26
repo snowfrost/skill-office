@@ -618,6 +618,7 @@ export function mergeConfig(args: CliArgs, extend: Partial<ExtendConfig>): CliAr
   return {
     ...args,
     provider: args.provider ?? extend.default_provider ?? null,
+    providerSource: args.providerSource ?? (args.provider ? "cli" : "config"),
     quality: args.quality ?? extend.default_quality ?? null,
     aspectRatio,
     aspectRatioSource:
@@ -995,6 +996,9 @@ function resolveBatchReferencePath(batchDir: string, filePath: string): string {
 }
 
 export function createTaskArgs(baseArgs: CliArgs, task: BatchTaskInput, batchDir: string): CliArgs {
+  if (baseArgs.provider && baseArgs.providerSource !== "config" && task.provider && task.provider !== baseArgs.provider) {
+    throw new Error("Conflicting providers: --provider " + baseArgs.provider + " and task provider " + task.provider);
+  }
   return {
     ...baseArgs,
     prompt: task.prompt ?? null,

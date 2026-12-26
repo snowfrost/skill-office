@@ -27,7 +27,7 @@ Options:
                         Chrome user data dir. Defaults to BAOYU_CHROME_PROFILE_DIR
                         or baoyu-skills/chrome-profile.
   --headless            Launch a temporary headless Chrome if needed
-  --wait-for <mode>     Wait mode: interaction | force
+  --wait-for <mode>     Wait mode: none (default) | interaction | force
                         interaction: start visible Chrome and auto-wait only when login or verification is required
                         force: start visible Chrome, then auto-continue after it detects login/challenge progress
                                or continue immediately when you press Enter
@@ -59,13 +59,14 @@ interface CliOptions extends ConvertCommandOptions {
 
 function normalizeWaitMode(raw: string): WaitMode {
   const value = raw.toLowerCase();
+  if (value === "none") return "none";
   if (value === "interaction" || value === "auto") {
     return "interaction";
   }
   if (value === "force" || value === "manual" || value === "always") {
     return "force";
   }
-  throw new Error(`Invalid wait mode: ${raw}. Expected interaction or force.`);
+  throw new Error(`Invalid wait mode: ${raw}. Expected none, interaction or force.`);
 }
 
 function normalizeOutputFormat(raw: string): OutputFormat {
@@ -203,6 +204,8 @@ export function parseArgs(argv: string[]): CliOptions {
     throw new Error(`Unexpected argument: ${value}`);
   }
 
+  if (options.waitMode === "none") options.headless = true;
+  else if (options.headless) throw new Error("--headless is incompatible with interactive wait modes");
   return options;
 }
 

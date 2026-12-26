@@ -252,7 +252,7 @@ If preferences include watermark:
 
 When generating multiple images in a series:
 
-1. **Image 1 (cover)**: Generate without `--ref` — this establishes the visual anchor
+1. **Image 1 (cover)**: Pass verified direct user files via `--ref` if present. Stop on unsupported or missing direct files, or if the cover fails inspection. Only a validated new cover may anchor later images.
 2. **Images 2+**: Always pass image 1 as `--ref` to the installed image generation skill.
    Read that skill's `SKILL.md` and use its documented interface rather than calling its scripts directly.
    For each later image, use the assembled prompt file as input, set the output image path, keep aspect ratio `3:4`, use quality `2k`, and pass image 1 as the reference.

@@ -11,7 +11,7 @@ description: |
 **绝对不能跳过设计提案直接出图。** 正确流程：
 
 ```
-理解内容 → 设计提案（2-3个方向）→ 用户选择 → 生成 → 预览确认 → 上传
+理解内容 → 设计提案（2-3个方向）→ 用户选择 → 生成 → 预览确认 → 本地交付（可选上传）
 ```
 
 ---
@@ -51,6 +51,8 @@ description: |
 | HTML viewport（兜底用） | `--viewport-size=1080,1440` |
 
 ---
+
+生成脚本从技能目录运行。请求 3:4 竖图并核验交付尺寸 1080×1440。比例不符时保留 .pending.png 并返回失败。并行时逐项检查退出码，失败项单独列出。
 
 ## Step 1: 理解内容
 
@@ -175,8 +177,7 @@ IMPORTANT: Do NOT include any personal signature, watermark, or author name like
 ### AI生成命令
 
 ```bash
-export $(grep GEMINI_API_KEY ~/.claude/.env) && \
-uv run /Users/alchain/Documents/写作/.claude/skills/xhs-image/scripts/generate_image.py \
+uv run scripts/generate_image.py \
   --prompt "[完整prompt]" \
   --filename "[方向]-[风格]-AI.png" \
   --resolution 2K
@@ -218,20 +219,16 @@ open "[图片路径1]" "[图片路径2]" "[图片路径3]"
 - 用户可自行决定是否采纳优化建议
 
 **用户反馈处理：**
-- 满意 → Step 5 上传
+- 满意 → 交付本地成品，上传另行确认
 - 文字有误 → 该张改用HTML兜底渲染
-- 风格不对 → 调整prompt重新生成
+- 风格不对 → 调整 prompt，经用户同意后再生成
 - 大改方向 → 回到Step 2重新提案
 
 ---
 
-## Step 5: 上传图床
+## 可选公开上传
 
-```bash
-python3 /Users/alchain/Documents/写作/tools/upload_image.py "[图片路径]"
-```
-
-返回 ImgBB 永久链接。
+默认只交付本地文件。仅在用户确认具体图片、服务和公开范围后，按相邻的 huashu-image-upload/SKILL.md 预检和上传。缺配置、未授权或失败时保留本地文件并列为待发布。不要自动重试付费请求。
 
 ---
 

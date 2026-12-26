@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -151,13 +152,7 @@ export async function convertMarkdown(
   const finalHtmlPath = markdownPath.replace(/\.md$/i, ".html");
   let backupPath: string | undefined;
 
-  if (fs.existsSync(finalHtmlPath)) {
-    backupPath = `${finalHtmlPath}.bak-${formatTimestamp()}`;
-    console.error(`[markdown-to-html] Backing up existing file to: ${backupPath}`);
-    fs.renameSync(finalHtmlPath, backupPath);
-  }
-
-  fs.writeFileSync(finalHtmlPath, html, "utf-8");
+  if (finalHtmlPath === markdownPath) throw new Error("Expected a Markdown file with a .md extension");
 
   const hasRemoteImages = images.some((image) =>
     image.originalPath.startsWith("http://") || image.originalPath.startsWith("https://"),
@@ -167,7 +162,7 @@ export async function convertMarkdown(
     : baseDir;
   const contentImages = await resolveContentImages(images, baseDir, tempDir, "markdown-to-html");
 
-  let finalContent = fs.readFileSync(finalHtmlPath, "utf-8");
+  let finalContent = html;
   for (const image of contentImages) {
     const altAttr = image.alt !== undefined
       ? ` alt="${escapeHtmlAttribute(image.alt)}"`
@@ -175,9 +170,20 @@ export async function convertMarkdown(
     const imgTag = `<img src="${escapeHtmlAttribute(image.originalPath)}" `
       + `data-local-path="${escapeHtmlAttribute(image.localPath)}"${altAttr} `
       + `style="display: block; width: 100%; margin: 1.5em auto;">`;
-    finalContent = finalContent.replace(image.placeholder, imgTag);
+    finalContent = finalContent.replace(image.placeholder, () => imgTag);
   }
-  fs.writeFileSync(finalHtmlPath, finalContent, "utf-8");
+  const temp = finalHtmlPath + ".tmp-" + randomUUID();
+  try {
+    fs.writeFileSync(temp, finalContent, { encoding: "utf-8", flag: "wx" });
+    if (fs.existsSync(finalHtmlPath)) {
+      backupPath = finalHtmlPath + ".bak-" + formatTimestamp() + "-" + randomUUID();
+      fs.copyFileSync(finalHtmlPath, backupPath, fs.constants.COPYFILE_EXCL);
+      console.error("[markdown-to-html] Backed up existing file to: " + backupPath);
+    }
+    fs.renameSync(temp, finalHtmlPath);
+  } finally {
+    if (fs.existsSync(temp)) fs.unlinkSync(temp);
+  }
 
   console.error(`[markdown-to-html] HTML saved to: ${finalHtmlPath}`);
 

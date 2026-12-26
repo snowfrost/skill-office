@@ -10,7 +10,7 @@ If the `baoyu-image-gen` skill is available in this runtime, **always** invoke t
 ${BUN_X} <baoyu-image-gen-base>/scripts/main.ts \
   --provider codex-cli \
   --image <ABSOLUTE_output> \
-  --promptfiles <ABSOLUTE_prompts/01-cover-[slug].md> \
+  --promptfiles <ABSOLUTE_prompts/cover.md> \
   --ar <ratio> \
   [--ref <ABSOLUTE_file>]...
 ```
@@ -30,7 +30,7 @@ Once located, the invocation shape is:
 ```bash
 bun <WRAPPER>/main.ts \
   --image <ABSOLUTE_output> \
-  --prompt-file <ABSOLUTE_prompts/01-cover-[slug].md> \
+  --prompt-file <ABSOLUTE_prompts/cover.md> \
   --aspect <ratio> \
   [--ref <ABSOLUTE_file>]... \
   [--timeout <ms>] \

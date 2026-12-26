@@ -10,20 +10,23 @@ import json
 import os
 import subprocess
 import sys
-import urllib.parse
+import secrets
+import base64
+import swarm
 from pathlib import Path
 
 PROJECT_DIR = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.cwd()
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8420
 PROJECT_NAME = PROJECT_DIR.name
-SESSION_NAME = f"swarm-{PROJECT_NAME}"
+PASSWORD = secrets.token_urlsafe(24)
+AUTH = b"Basic " + base64.b64encode(("swarm:" + PASSWORD).encode())
 
 
 def run_cmd(cmd, cwd=None):
     """运行shell命令，返回输出"""
     try:
         result = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True,
+            cmd, capture_output=True, text=True,
             cwd=cwd or str(PROJECT_DIR), timeout=10
         )
         return result.stdout.strip()
@@ -34,17 +37,13 @@ def run_cmd(cmd, cwd=None):
 def get_status():
     """获取蜂群完整状态"""
     # tmux状态
-    tmux_running = run_cmd(f"tmux has-session -t {SESSION_NAME} 2>/dev/null && echo 'yes' || echo 'no'")
-    pane_count = 0
-    if tmux_running == "yes":
-        pane_count = int(run_cmd(f"tmux list-panes -t {SESSION_NAME} 2>/dev/null | wc -l").strip() or "0")
-
-    # git log
-    git_log = run_cmd("git log --oneline --all -30")
+    record = swarm.load(PROJECT_DIR)
+    pane_count = len(swarm.panes(record))
+    git_log = run_cmd(["git", "log", "--oneline", "--all", "-30"])
 
     # TASKS.md
     tasks_file = PROJECT_DIR / "TASKS.md"
-    tasks_content = tasks_file.read_text() if tasks_file.exists() else ""
+    tasks_content = tasks_file.read_text(encoding="utf8") if tasks_file.is_file() and not tasks_file.is_symlink() else ""
 
     # 统计任务
     task_total = tasks_content.count("- [")
@@ -52,22 +51,13 @@ def get_status():
     task_in_progress = tasks_content.count("- [~]")
     task_todo = task_total - task_done - task_in_progress
 
-    # lock文件
     locks = []
-    lock_dir = PROJECT_DIR / "current_tasks"
-    if lock_dir.exists():
-        for f in lock_dir.glob("*.lock"):
-            locks.append({
-                "task": f.stem,
-                "owner": f.read_text().strip()
-            })
 
     # worktree状态
     worktrees = []
-    for d in sorted(PROJECT_DIR.parent.glob(f"{PROJECT_NAME}-agent-*")):
-        if d.is_dir():
-            agent_num = d.name.split("-")[-1]
-            last_commit = run_cmd("git log --oneline -1", cwd=str(d))
+    for agent_num, d, branch in swarm.trees(record):
+        if d.is_dir() and not d.is_symlink() and (d / ".git").is_file():
+            last_commit = run_cmd(["git", "log", "--oneline", "-1"], cwd=str(d))
             worktrees.append({
                 "id": agent_num,
                 "dir": str(d),
@@ -75,13 +65,14 @@ def get_status():
             })
 
     # 最近日志
-    log_dir = PROJECT_DIR / "agent_logs"
+    log_dir = PROJECT_DIR / ".git" / record["session"]
     recent_logs = []
-    if log_dir.exists():
-        log_files = sorted(log_dir.glob("*.log"), key=lambda f: f.stat().st_mtime, reverse=True)
+    if log_dir.is_dir() and not log_dir.is_symlink():
+        log_files = sorted((p for p in log_dir.glob("*.log") if p.is_file() and not p.is_symlink()),
+                           key=lambda f: f.stat().st_mtime, reverse=True)
         for lf in log_files[:8]:
             try:
-                lines = lf.read_text().splitlines()
+                lines = lf.read_text(encoding="utf8", errors="replace").splitlines()
                 tail = lines[-15:] if len(lines) > 15 else lines
                 recent_logs.append({
                     "file": lf.name,
@@ -92,14 +83,12 @@ def get_status():
             except:
                 pass
 
-    # HUMAN_INPUT.md
-    hi_file = PROJECT_DIR / "HUMAN_INPUT.md"
-    human_input = hi_file.read_text().strip() if hi_file.exists() else ""
+
 
     return {
         "project": PROJECT_NAME,
         "project_dir": str(PROJECT_DIR),
-        "tmux_running": tmux_running == "yes",
+        "tmux_running": bool(pane_count),
         "pane_count": pane_count,
         "git_log": git_log,
         "tasks_content": tasks_content,
@@ -112,21 +101,9 @@ def get_status():
         "locks": locks,
         "worktrees": worktrees,
         "recent_logs": recent_logs,
-        "human_input": human_input
+
     }
 
-
-def send_human_input(message):
-    """发送人类指令"""
-    import datetime
-    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    hi_file = PROJECT_DIR / "HUMAN_INPUT.md"
-    hi_file.write_text(f"# 人类指令 - {ts}\n\n{message}\n")
-
-    run_cmd("git add HUMAN_INPUT.md")
-    run_cmd(f'git commit -m "HUMAN: {message[:50]}"')
-    run_cmd("git push origin main 2>/dev/null || true")
-    return {"ok": True, "message": message}
 
 
 DASHBOARD_HTML = """<!DOCTYPE html>
@@ -533,17 +510,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="log-content" id="log-content">选择一个agent日志查看</div>
   </div>
 
-  <!-- Human Input -->
-  <div class="input-area">
-    <h2>Send Command to Agents</h2>
-    <div class="input-row">
-      <input type="text" id="human-input" placeholder="输入指令，agent下一个session会优先执行..."
-             onkeydown="if(event.key==='Enter')sendInput()">
-      <button class="btn btn-send" id="send-btn" onclick="sendInput()">发送</button>
-      <button class="btn btn-stop" onclick="stopSwarm()">Stop All</button>
-    </div>
-    <div class="pending-input" id="pending-input"></div>
-  </div>
+
 </div>
 
 <div class="toast" id="toast"></div>
@@ -647,7 +614,7 @@ function render(d) {
   if (d.recent_logs.length > 0) {
     tabs.innerHTML = d.recent_logs.map((l, i) =>
       `<button class="log-tab ${i === currentLogIndex ? 'active' : ''}"
-              onclick="selectLog(${i})">${l.file.replace('agent_','').replace('.log','')}</button>`
+              onclick="selectLog(${i})">${escHtml(l.file.replace('agent_','').replace('.log',''))}</button>`
     ).join('');
     showLog(d.recent_logs[currentLogIndex]);
   } else {
@@ -655,13 +622,7 @@ function render(d) {
     document.getElementById('log-content').textContent = 'no logs yet';
   }
 
-  // pending input
-  const pi = document.getElementById('pending-input');
-  if (d.human_input) {
-    pi.textContent = `Pending: ${d.human_input}`;
-  } else {
-    pi.textContent = '';
-  }
+
 }
 
 function selectLog(i) {
@@ -679,46 +640,6 @@ function showLog(log) {
   el.scrollTop = el.scrollHeight;
 }
 
-async function sendInput() {
-  const input = document.getElementById('human-input');
-  const msg = input.value.trim();
-  if (!msg) return;
-
-  const btn = document.getElementById('send-btn');
-  btn.disabled = true;
-  btn.textContent = '...';
-
-  try {
-    const res = await fetch('/api/input', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({message: msg})
-    });
-    const data = await res.json();
-    if (data.ok) {
-      showToast('Command sent!');
-      input.value = '';
-      fetchStatus();
-    }
-  } catch(e) {
-    showToast('Send failed: ' + e);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '发送';
-  }
-}
-
-async function stopSwarm() {
-  if (!confirm('确定要停止所有agent吗？')) return;
-  try {
-    const res = await fetch('/api/stop', {method: 'POST'});
-    const data = await res.json();
-    showToast(data.message || 'Stopped');
-    setTimeout(fetchStatus, 1000);
-  } catch(e) {
-    showToast('Stop failed: ' + e);
-  }
-}
 
 // Auto refresh
 fetchStatus();
@@ -732,7 +653,20 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # 静默日志
 
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        super().end_headers()
+
     def do_GET(self):
+        if self.headers.get("Host") != f"127.0.0.1:{PORT}":
+            self.send_error(403)
+            return
+        if not secrets.compare_digest(self.headers.get("Authorization", "").encode(), AUTH):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="Local Swarm"')
+            self.end_headers()
+            return
         if self.path == "/api/status":
             self.send_json(get_status())
         elif self.path == "/" or self.path == "/index.html":
@@ -744,28 +678,6 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
 
-    def do_POST(self):
-        content_length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(content_length).decode() if content_length else "{}"
-
-        if self.path == "/api/input":
-            try:
-                data = json.loads(body)
-                result = send_human_input(data.get("message", ""))
-                self.send_json(result)
-            except Exception as e:
-                self.send_json({"ok": False, "error": str(e)})
-
-        elif self.path == "/api/stop":
-            try:
-                skill_dir = Path(__file__).parent.parent
-                run_cmd(f"bash {skill_dir}/scripts/stop_swarm.sh {PROJECT_DIR}")
-                self.send_json({"ok": True, "message": "蜂群已停止"})
-            except Exception as e:
-                self.send_json({"ok": False, "error": str(e)})
-        else:
-            self.send_response(404)
-            self.end_headers()
 
     def send_json(self, data):
         self.send_response(200)
@@ -777,11 +689,12 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"🐝 蜂群观测台启动")
     print(f"   项目: {PROJECT_DIR}")
-    print(f"   地址: http://localhost:{PORT}")
+    print(f"   地址 http://127.0.0.1:{PORT}")
+    print(f"   用户名 swarm，启动口令 {PASSWORD}")
     print(f"   按 Ctrl+C 停止")
     print()
 
-    server = http.server.HTTPServer(("0.0.0.0", PORT), DashboardHandler)
+    server = http.server.HTTPServer(("127.0.0.1", PORT), DashboardHandler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

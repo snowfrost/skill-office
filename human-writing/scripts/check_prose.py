@@ -229,13 +229,28 @@ def mask_non_prose(text: str) -> str:
 
     patterns = (
         re.compile(r"\A---\s*\n.*?\n---\s*(?:\n|\Z)", re.DOTALL),
-        re.compile(r"```.*?```", re.DOTALL),
-        re.compile(r"`[^`\n]*`"),
+        re.compile(r"(?<!\x60)(\x60+)(?!\x60).*?(?<!\x60)\1(?!\x60)", re.DOTALL),
         re.compile(r"\]\([^\n)]*\)"),
         re.compile(r"https?://[^\s)>]+"),
         re.compile(r"<[^>\n]+>"),
     )
-    masked = text
+    # Match the opening marker and minimum length. Shorter/different runs
+    # inside a code sample do not close a longer fenced block.
+    result = []
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        if fence:
+            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}[ \t\r\n]*", line):
+                fence = ""
+        else:
+            opening = re.match(r" {0,3}(\x60{3,}|~{3,})", line)
+            if opening:
+                fence = opening.group(1)
+            elif not re.match(r"(?:    |\t)", line):
+                result.append(line)
+                continue
+        result.append(re.sub(r"[^\r\n]", " ", line))
+    masked = "".join(result)
     for pattern in patterns:
         masked = pattern.sub(mask, masked)
     return masked
@@ -411,7 +426,7 @@ def main() -> int:
         if symbol in ("：", ":"):
             hard = []
             for match in matches:
-                tail = prose[match.end() : match.end() + 2].lstrip()
+                tail = prose[match.end():].lstrip(" \t\u3000")
                 if tail[:1] in ("「", "『", "“", "‘", '"'):
                     quote_colons.append(match)
                 else:

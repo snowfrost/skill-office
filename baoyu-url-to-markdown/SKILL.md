@@ -1,13 +1,13 @@
 ---
 name: baoyu-url-to-markdown
 description: Fetch any URL and convert to markdown using baoyu-fetch CLI (Chrome CDP with site-specific adapters). Built-in adapters for X/Twitter, YouTube transcripts, Hacker News threads, and generic pages via Defuddle. Handles login/CAPTCHA via interaction wait modes. Use when user wants to save a webpage as markdown.
-version: 1.61.0
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-url-to-markdown
     requires:
       anyBins:
         - bun
+  version: 1.61.0
 ---
 
 # URL to Markdown
@@ -33,7 +33,8 @@ Concrete `AskUserQuestion` references below are examples — substitute the loca
 2. Resolve `${BUN}` runtime: if `bun` installed → `bun`; else suggest installing Bun
 3. If `{baseDir}/scripts/node_modules` does not exist, run `${BUN} install --cwd {baseDir}/scripts`
 4. `${READER}` = `{baseDir}/scripts/baoyu-fetch`
-5. Replace all `${READER}` in this document with the resolved value
+5. On Windows PowerShell, run `bun "{baseDir}/scripts/lib/cli.ts" "https://example.com" --wait-for none` directly. Without a wait mode or with `none` the CLI requests headless launch. Interactive modes require a visible browser and exclude `--headless`.
+6. Replace all `${READER}` in this document with the resolved value
 
 ## Preferences (EXTEND.md)
 
@@ -121,7 +122,7 @@ ${READER} <url> --adapter youtube --output transcript.md
 | `--format <type>` | Output format: `markdown` (default) or `json` |
 | `--json` | Shorthand for `--format json` |
 | `--adapter <name>` | Force adapter: `x`, `youtube`, `hn`, or `generic` (default: auto-detect) |
-| `--headless` | Force headless Chrome (no visible window) |
+| `--headless` | Request a headless launch (default with `none`) |
 | `--wait-for <mode>` | Interaction wait mode: `none` (default), `interaction`, or `force` |
 | `--wait-for-interaction` | Alias for `--wait-for interaction` |
 | `--wait-for-login` | Alias for `--wait-for interaction` |

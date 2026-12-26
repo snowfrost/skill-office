@@ -1,7 +1,8 @@
 ---
 name: ljg-qa
 description: 信息提问机。给一篇文章/论文/书，把核心观点抽成 Q-A 对——Question 切要害，不教科书；Answer 简洁清晰，有形式化收口，逻辑链完整。读者顺 Q 链走过，每个 A 砸下一枚钉子，复现作者整套推理。Use when user says '问答', 'Q&A', 'QA', '提问', '抽取问题', '/ljg-qa', or shares an article/paper/book and asks for Q-A extraction. Triggers when the user wants ideas extracted not as a summary but as a sequence of incisive questions with answered. NOT FOR FAQ generation, glossary creation, or comprehension quizzes — this is intellectual scaffolding, not study aids.
-user_invocable: true
+metadata:
+  user_invocable: true
 ---
 
 # ljg-qa: 问答提取
@@ -37,22 +38,10 @@ user_invocable: true
 
 Q 怎么提、A 怎么收口的具体模式见 `References/QuestionDesign.md`。
 
-## Voice Notification
+## 问题数和通知
 
-执行 workflow 时：
-
-```bash
-curl -s -X POST http://localhost:31337/notify \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Running Extract in ljg-qa"}' \
-  > /dev/null 2>&1 &
-```
-
-输出文本：
-
-```
-Running **Extract** in **ljg-qa**...
-```
+按原文有证据的独立关系确定问题数，短文可用两问收束，不为达到数量或类别要求拆碎论证。
+默认仅输出文本。只有用户明确启用且本地通知服务已配置时，才在入口发送一次不含用户内容的启动通知。服务不可用直接继续，不重试。
 
 ## 输出
 

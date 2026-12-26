@@ -1,7 +1,6 @@
 ---
 name: baoyu-danger-gemini-web
 description: Generates images and text via reverse-engineered Gemini Web API. Supports text generation, image generation from prompts, reference images for vision input, and multi-turn conversations. Use when other skills need image generation backend, or when user requests "generate image with Gemini", "Gemini text generation", or needs vision-capable AI generation.
-version: 1.56.2
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-danger-gemini-web
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.56.2
 ---
 
 # Gemini Web Client
@@ -43,7 +43,7 @@ Concrete `AskUserQuestion` references below are examples — substitute the loca
 
 ## Consent Check (REQUIRED)
 
-Before first use, verify user consent for reverse-engineered API usage.
+Before first use, verify user consent for reverse-engineered API usage. The CLI blocks login and requests unless consent includes a valid `acceptedAt` timestamp, true `accepted` and the current disclaimer version. `GEMINI_WEB_DATA_DIR` overrides the consent directory. Never create consent without explicit user acceptance.
 
 **Consent file locations**:
 - macOS: `~/Library/Application Support/baoyu-skills/gemini-web/consent.json`
@@ -146,7 +146,7 @@ Force refresh: `--login` flag. Override browser: `GEMINI_WEB_CHROME_PATH` env va
 
 ## Sessions
 
-Session files stored in data directory under `sessions/<id>.json`.
+Session filenames use the SHA-256 hex digest of the exact UTF-8 ID in `sessions/`. IDs must match the saved record exactly. Existing legacy files remain untouched. Review the stored ID before migrating an old record to its new filename.
 
 Contains: `id`, `metadata` (Gemini chat state), `messages` array, timestamps.
 

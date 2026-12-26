@@ -1,7 +1,6 @@
 ---
 name: baoyu-danger-x-to-markdown
 description: Converts X (Twitter) tweets and articles to markdown with YAML front matter. Uses reverse-engineered API requiring user consent. Use when user mentions "X to markdown", "tweet to markdown", "save tweet", or provides x.com/twitter.com URLs for conversion.
-version: 1.117.3
 metadata:
   openclaw:
     homepage: https://github.com/JimLiu/baoyu-skills#baoyu-danger-x-to-markdown
@@ -9,6 +8,7 @@ metadata:
       anyBins:
         - bun
         - npx
+  version: 1.117.3
 ---
 
 # X to Markdown
@@ -42,14 +42,14 @@ Scripts located in `scripts/` subdirectory.
 
 ### Consent Flow
 
-**Step 1**: Check consent file
+**Step 1**: Check the consent file in the configured data directory. `X_DATA_DIR` overrides all defaults. On Windows use `%APPDATA%\baoyu-skills\x-to-markdown\consent.json` (fallback `%USERPROFILE%\AppData\Roaming` for the roaming directory). Linux honors `XDG_DATA_HOME`.
 
 ```bash
 # macOS
 cat ~/Library/Application\ Support/baoyu-skills/x-to-markdown/consent.json
 
 # Linux
-cat ~/.local/share/baoyu-skills/x-to-markdown/consent.json
+cat "${XDG_DATA_HOME:-$HOME/.local/share}/baoyu-skills/x-to-markdown/consent.json"
 ```
 
 **Step 2**: If `accepted: true` and `disclaimerVersion: "1.0"` → print warning and proceed:
@@ -115,7 +115,7 @@ Use `AskUserQuestion` with ALL questions in ONE call:
 - "Never download" — Keep original remote URLs in markdown
 
 **Question 2** — header: "Output", question: "Default output directory?"
-- "x-to-markdown (Recommended)" — Save to ./x-to-markdown/{username}/{tweet-id}.md
+- "x-to-markdown (Recommended)" — Save to ./x-to-markdown/{username}/{tweet-id}/{content-slug}.md
 - (User may choose "Other" to type a custom path)
 
 **Question 3** — header: "Save", question: "Where to save preferences?"
@@ -175,6 +175,8 @@ coverImage: "https://pbs.twimg.com/media/example.jpg"
 
 Content...
 ```
+
+Use `--json` and read `markdownPath` from the returned JSON for subsequent steps. Do not reconstruct filenames.
 
 **File structure**: `x-to-markdown/{username}/{tweet-id}/{content-slug}.md`
 

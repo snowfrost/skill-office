@@ -6,6 +6,9 @@ description: |
 
 # 演讲教练 Presentation Coach
 
+短录播优先使用本分支。只看开头数秒的价值、主旨集中度、关键停顿、语言画面可懂度、结尾是否兑现承诺，各 2 分。时长不足或无法互动的项目如首分钟、七秒等待、周期回扣和问答标为不适用，不扣分，不套用后文长演讲清单。
+
+
 > 基于Patrick Winston教授（MIT）的How to Speak方法论
 > 原始视频：https://youtu.be/Unzc731iCUY
 > Winston教授2019年去世，这门课成为他的「最后一课」，在YouTube上收获1500万+观看

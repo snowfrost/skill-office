@@ -31,39 +31,31 @@ function parseArgs(): { dir: string; output?: string } {
 }
 
 function findComicPages(dir: string): PageInfo[] {
-  if (!existsSync(dir)) {
-    console.error(`Directory not found: ${dir}`);
-    process.exit(1);
-  }
-
-  const files = readdirSync(dir);
-  const pagePattern = /^(\d+)-(cover|page)(-[\w-]+)?\.(png|jpg|jpeg)$/i;
-  const promptsDir = join(dir, "prompts");
-  const hasPrompts = existsSync(promptsDir);
-
-  const pages: PageInfo[] = files
-    .filter((f) => pagePattern.test(f))
-    .map((f) => {
-      const match = f.match(pagePattern);
-      const baseName = f.replace(/\.(png|jpg|jpeg)$/i, "");
-      const promptPath = hasPrompts ? join(promptsDir, `${baseName}.md`) : undefined;
-
-      return {
-        filename: f,
-        path: join(dir, f),
-        index: parseInt(match![1], 10),
-        promptPath: promptPath && existsSync(promptPath) ? promptPath : undefined,
-      };
-    })
-    .sort((a, b) => a.index - b.index);
-
-  if (pages.length === 0) {
-    console.error(`No comic pages found in: ${dir}`);
-    console.error("Expected format: 00-cover-slug.png, 01-page-slug.png, etc.");
-    process.exit(1);
-  }
-
-  return pages;
+  const pattern = /^(\d+)-(cover|page)(?:-[^/\\]+)?\.(png|jpe?g)$/i;
+  const backup = /-backup-\d{8}-\d{6}(?:-\d+)?\./i;
+  const files = new Set(readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name));
+  // The approved storyboard.md is authoritative. Only legacy folders without it use discovery.
+  const names = files.has("storyboard.md")
+    ? readFileSync(join(dir, "storyboard.md"), "utf8").split(/\r?\n/)
+        .map(line => line.trim().match(/^(?:\*\*)?(?:Filename|文件名)(?:\*\*)?[:：](?:\*\*)?\s*(.*)$/i))
+        .filter((m): m is RegExpMatchArray => !!m)
+        .map(m => m[1].replace(/^`|`$/g, ""))
+    : [...files].filter(file => pattern.test(file) && !backup.test(file))
+        .sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+  if (!names.length) throw new Error("No active images found. Check storyboard.md and its Filename entries.");
+  let expected = /^0+-cover/i.test(names[0]) ? 0 : 1;
+  return names.map(filename => {
+    const match = filename.match(pattern);
+    if (!match || backup.test(filename) || !files.has(filename)) {
+      throw new Error("Missing or invalid storyboard.md image: " + filename);
+    }
+    const index = Number(match[1]);
+    if (index !== expected++ || (index === 0) !== (match[2].toLowerCase() === "cover")) {
+      throw new Error("Missing, duplicate or out-of-order image: " + filename);
+    }
+    const prompt = join(dir, "prompts", filename.replace(/\.[^.]+$/, ".md"));
+    return { filename, path: join(dir, filename), index, promptPath: existsSync(prompt) ? prompt : undefined };
+  });
 }
 
 async function createPdf(pages: PageInfo[], outputPath: string) {

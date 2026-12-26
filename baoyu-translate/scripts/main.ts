@@ -32,7 +32,7 @@ Commands:
 
 Options:
   --max-words <n>    Maximum words per chunk (default: 5000)
-  --output-dir <dir> Write chunks into <dir>/chunks/
+  --output-dir <dir> Write a new <dir>/chunks/run-*/manifest.json and its chunks
   -h, --help         Show help
 `)
   process.exit(exitCode)
